@@ -29,5 +29,18 @@
   "introCheer": "みなさん、がんばってくださーい！",
   "introPlayBall": "プレイボール！",
   "introNext": "自動進行・Enter／クリックで次へ",
-  "introHeading": "まもなくプレイボール"
+  "introHeading": "まもなくプレイボール",
+  "boardTeam": "球団",
+  "boardAway": "ビジター",
+  "boardHome": "ホーム",
+  "boardTotal": "合計",
+  "boardUnplayed": "－",
+  "boardStatus": "{0}回{1}　{2}アウト",
+  "storySingle": "ナイスヒットですわ！",
+  "storyDouble": "二塁打！ その調子ですわ！",
+  "storyHomer": "まあ、ホームランですわ！",
+  "storyOut": "次の打席に期待していますわ！",
+  "storyFinished": "おつかれさまでしたわ！",
+  "storyPaused": "ひと休みいたしましょう。",
+  "storyFly": "いけーっ！ スタンドまで届けー！"
 }

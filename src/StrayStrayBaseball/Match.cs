@@ -9,6 +9,8 @@ public sealed class Match(int seed)
     public int Outs { get; private set; }
     public int HomeScore { get; private set; }
     public int AwayScore { get; private set; }
+    public int[] AwayInnings { get; } = new int[9];
+    public int[] HomeInnings { get; } = new int[9];
     public bool[] Bases { get; } = new bool[3];
     public bool Finished { get; private set; }
     public string LastPlay { get; private set; } = "PLAY BALL";
@@ -38,8 +40,8 @@ public sealed class Match(int seed)
             }
             if (steps == 4) runs++;
             else Bases[steps - 1] = true;
-            if (Bottom) HomeScore += runs;
-            else AwayScore += runs;
+            if (Bottom) { HomeScore += runs; HomeInnings[Inning - 1] += runs; }
+            else { AwayScore += runs; AwayInnings[Inning - 1] += runs; }
         }
         if (Outs < 3) return;
         Outs = 0;

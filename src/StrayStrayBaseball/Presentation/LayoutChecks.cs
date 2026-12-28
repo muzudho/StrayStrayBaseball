@@ -15,6 +15,11 @@ public static class LayoutChecks
             throw new InvalidOperationException("Full-HD aspect layout changed.");
         if (GameLayout.UpperHalf.Height != GameLayout.LowerHalf.Height || GameLayout.UpperHalf.Bottom != GameLayout.LowerHalf.Top)
             throw new InvalidOperationException("Opening must split vertically in a 1:1 ratio.");
+        var field = GameLayout.UpperHalf; var board = GameLayout.Scoreboard; var story = GameLayout.StoryArea;
+        if (board.Height * 4 != story.Height || board.Top != field.Bottom || story.Top != board.Bottom || story.Bottom != GameLayout.RenderHeight)
+            throw new InvalidOperationException("Lower half must split scoreboard/story in a 1:4 ratio without gaps.");
+        if (field.Height != 270 || board.Height != 54 || story.Height != 216 || field.Width != board.Width || board.Width != story.Width)
+            throw new InvalidOperationException("Game regions must cover 50/10/40 percent of the 16:9 canvas.");
         var intro = new MatchIntro();
         if (intro.Step != IntroStep.Lilifa) throw new InvalidOperationException("Opening must start with Lilifa.");
         intro.Update(4.49f);
@@ -27,7 +32,7 @@ public static class LayoutChecks
         if (intro.Step != IntroStep.Umpire) throw new InvalidOperationException("Manual advance skipped umpire.");
         intro.Advance();
         if (intro.Step != IntroStep.Finished) throw new InvalidOperationException("Manual advance did not finish.");
-        Console.WriteLine("Layout PASS: 4236 window sizes, minimized cases, centered 16:9, equal upper/lower panels; automatic and manual intro order.");
+        Console.WriteLine("Layout PASS: 4236 window sizes, minimized cases, centered 16:9, 50/10/40 field/scoreboard/story regions; automatic and manual intro order.");
     }
     private static void Check(int width, int height)
     {

@@ -33,32 +33,54 @@ public sealed class StoryPanel : IDisposable
         tail.SetData(triangle);
     }
 
-    public void Draw(SpriteBatch batch, MatchIntro intro)
+    public void Draw(SpriteBatch batch, MatchIntro intro) => DrawContent(batch,
+        intro.Step == IntroStep.Lilifa ? lilifa : umpire,
+        intro.Step == IntroStep.Lilifa ? "introLilifaName" : "introUmpireName",
+        intro.Step == IntroStep.Lilifa ? "introCheer" : "introPlayBall", "introNext", intro.Age / MatchIntro.Duration);
+
+    public void DrawMatch(SpriteBatch batch, Match match, bool paused, bool television, float broadcastSeconds)
     {
-        var panel = GameLayout.LowerHalf;
+        var line = television ? broadcastSeconds >= HomeRunFlight.LandingTime ? "storyHomer" : "storyFly"
+            : match.Finished ? "storyFinished" : paused ? "storyPaused" : match.LastPlay switch
+            {
+                "OUT" => "storyOut", "SINGLE" => "storySingle", "DOUBLE" => "storyDouble",
+                "HOME RUN" => "storyHomer", _ => "introCheer"
+            };
+        var hint = television ? "tvControls" : match.Finished ? "finished" : paused ? "paused" : "controls";
+        DrawContent(batch, lilifa, "introLilifaName", line, hint,
+            television ? broadcastSeconds / HomeRunFlight.Duration : null,
+            match.FavorRookie && !television ? "rookie" : null);
+    }
+
+    private void DrawContent(SpriteBatch batch, Texture2D character, string nameKey, string lineKey, string hintKey, float? progress, string? badge = null)
+    {
+        var panel = GameLayout.StoryArea;
         var sourceWidth = background.Width;
         var sourceHeight = Math.Max(1, (int)(sourceWidth * panel.Height / (float)panel.Width));
         if (sourceHeight > background.Height)
         { sourceHeight = background.Height; sourceWidth = (int)(sourceHeight * panel.Width / (float)panel.Height); }
         batch.Draw(background, panel, new Rectangle((background.Width - sourceWidth) / 2, (background.Height - sourceHeight) / 2, sourceWidth, sourceHeight), Color.White);
         batch.Draw(pixel, panel, Ink * .12f);
-        var character = intro.Step == IntroStep.Lilifa ? lilifa : umpire;
-        var scale = Math.Min(330f / character.Width, 260f / character.Height);
+        var scale = Math.Min(330f / character.Width, (panel.Height - 8f) / character.Height);
         var w = (int)(character.Width * scale); var h = (int)(character.Height * scale);
-        batch.Draw(character, new Rectangle(18 + (330 - w) / 2, 540 - h, w, h), Color.White);
-        Rounded(batch, new(355, 327, 570, 142), 18, Ink);
-        Rounded(batch, new(358, 330, 564, 136), 16, Paper);
-        batch.Draw(tail, new Rectangle(329, 367, 32, 36), Ink);
-        batch.Draw(tail, new Rectangle(334, 372, 27, 26), Paper);
-        Rounded(batch, new(366, 297, 310, 34), 8, Ink);
-        var name = intro.Step == IntroStep.Lilifa ? "introLilifaName" : "introUmpireName";
-        var line = intro.Step == IntroStep.Lilifa ? "introCheer" : "introPlayBall";
-        text.Draw(ui[name], new(380, 301, 285, 27), new(255, 223, 150), 16);
-        text.Draw(ui[line], new(384, 367, 510, 80), Ink, intro.Step == IntroStep.Lilifa ? 22 : 30);
-        batch.Draw(pixel, new Rectangle(575, 507, 350, 26), Ink * .8f);
-        text.Draw(ui["introNext"], new(585, 510, 330, 22), Paper, 13);
-        batch.Draw(pixel, new Rectangle(0, 268, 960, 4), new Color(236, 204, 151));
-        batch.Draw(pixel, new Rectangle(0, 537, (int)(960 * intro.Age / MatchIntro.Duration), 3), new Color(236, 204, 151));
+        batch.Draw(character, new Rectangle(18 + (330 - w) / 2, panel.Bottom - h, w, h), Color.White);
+        var bubble = new Rectangle(355, panel.Y + 38, 570, panel.Height - 86);
+        Rounded(batch, bubble, 16, Ink);
+        Rounded(batch, new(bubble.X + 3, bubble.Y + 3, bubble.Width - 6, bubble.Height - 6), 14, Paper);
+        batch.Draw(tail, new Rectangle(329, bubble.Y + 32, 32, 32), Ink);
+        batch.Draw(tail, new Rectangle(334, bubble.Y + 36, 27, 24), Paper);
+        Rounded(batch, new(366, panel.Y + 12, 310, 30), 8, Ink);
+        text.Draw(ui[nameKey], new(380, panel.Y + 15, 285, 24), new(255, 223, 150), 15);
+        text.Draw(ui[lineKey], new(384, bubble.Y + 24, 510, bubble.Height - 35), Ink, lineKey == "introPlayBall" ? 28 : 21);
+        batch.Draw(pixel, new Rectangle(351, panel.Bottom - 31, 574, 25), Ink * .85f);
+        text.Draw(ui[hintKey], new(361, panel.Bottom - 28, 554, 22), Paper, 12);
+        if (badge is not null)
+        {
+            batch.Draw(pixel, new Rectangle(16, panel.Y + 8, 275, 24), Ink * .85f);
+            text.Draw(ui[badge], new(24, panel.Y + 10, 255, 21), new(255, 223, 150), 13);
+        }
+        if (progress.HasValue)
+            batch.Draw(pixel, new Rectangle(0, panel.Bottom - 3, (int)(panel.Width * Math.Clamp(progress.Value, 0, 1)), 3), new Color(236, 204, 151));
     }
     private void Rounded(SpriteBatch batch, Rectangle box, int radius, Color color)
     {

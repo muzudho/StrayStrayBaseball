@@ -15,6 +15,7 @@ public sealed class BaseballGame : Game
     private BaseballScene scene = null!;
     private NightSkyBackdrop nightSky = null!;
     private StoryPanel story = null!;
+    private ScoreboardPanel scoreboard = null!;
     private readonly MatchIntro intro = new();
     private bool television, centerCamera, introActive, matchStarted;
     private readonly bool homeRunTest, smokeTest, introTest, resizeTest;
@@ -42,7 +43,7 @@ public sealed class BaseballGame : Game
             SynchronizeWithVerticalRetrace = true, GraphicsProfile = GraphicsProfile.Reach,
             PreferMultiSampling = false
         };
-        Window.Title = "Stray Stray Baseball";
+        Window.Title = "Stray! Stray! Baseball";
         Window.AllowUserResizing = true;
         Window.ClientSizeChanged += OnWindowSizeChanged;
         IsMouseVisible = true;
@@ -62,6 +63,7 @@ public sealed class BaseballGame : Game
         scene = new BaseballScene(GraphicsDevice);
         nightSky = new NightSkyBackdrop(GraphicsDevice);
         story = new StoryPanel(GraphicsDevice, pixel, textRenderer, ui);
+        scoreboard = new ScoreboardPanel(pixel, textRenderer, ui);
     }
 
     protected override void Update(GameTime gameTime)
@@ -123,9 +125,9 @@ public sealed class BaseballGame : Game
                 if (match.LastPlay == "HOME RUN") { television = true; scene.Reset(); }
             }
         }
-        if (smokeTest && renderedFrames >= 5)
+        if (smokeTest && renderedFrames >= 6)
         {
-            Console.WriteLine("Graphics smoke test OK: title, 3D match in two cameras, occupied bases and Japanese UI rendered.");
+            Console.WriteLine("Graphics smoke test OK: title, 3D cameras, runners, completed inning scoreboard and persistent story rendered.");
             Exit();
         }
         Remember(); base.Update(gameTime);
@@ -138,7 +140,7 @@ public sealed class BaseballGame : Game
         {
             if (match.Inning != 1 || match.Outs != 0 || match.HomeScore != 0 || match.AwayScore != 0)
                 throw new InvalidOperationException("Match advanced during the opening inspection.");
-            Console.WriteLine(resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and full-screen 3D match rendered in order.");
+            Console.WriteLine(resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
             Exit(); return;
         }
         if (configuredTestFrame == renderedFrames) return;
@@ -177,29 +179,40 @@ public sealed class BaseballGame : Game
     {
         if (!SynchronizeWindowSize()) return;
         GraphicsDevice.SetRenderTarget(canvas); GraphicsDevice.Clear(ink);
-        if (introActive)
+        var active = introActive || playing || television;
+        if (active)
         {
             var viewport = GraphicsDevice.Viewport;
             GraphicsDevice.Viewport = new Viewport(GameLayout.UpperHalf);
-            try { scene.DrawMatch(match, 0, centerCamera, panoramic: true); }
+            try
+            {
+                if (television) scene.DrawHomeRun();
+                else scene.DrawMatch(match, introActive ? 0 : (float)elapsed, centerCamera, panoramic: true);
+            }
             finally { GraphicsDevice.Viewport = viewport; }
         }
-        else if (television) scene.DrawHomeRun();
-        else if (playing) scene.DrawMatch(match, (float)elapsed, centerCamera);
         batch.Begin(samplerState: SamplerState.LinearClamp);
-        if (introActive)
+        if (active)
         {
-            story.Draw(batch, intro);
-            Box(16, 12, 335, 30, ink * .9f); Text(ui["introHeading"], 28, 15, cream, 2);
+            if (introActive) story.Draw(batch, intro);
+            else story.DrawMatch(batch, match, paused, television, scene.Seconds);
+            scoreboard.Draw(batch, match, television ? scene.PhaseKey : null);
+            if (introActive)
+            {
+                Box(16, 12, 335, 30, ink * .9f); Text(ui["introHeading"], 28, 15, cream, 2);
+            }
+            else
+            {
+                Box(16, 12, 335, 30, ink * .9f);
+                Text(ui[television ? "tvLabel" : centerCamera ? "viewCenter" : "viewWide"], 28, 15, cream, 2);
+            }
         }
-        else if (television) DrawTelevisionOverlay();
-        else if (!playing)
+        else
         {
             batch.Draw(title, new Rectangle(0, 0, 960, 540), Color.White);
             Box(230, 435, 500, 32, ink * .9f); Text(ui["tvWatch"], 333, 438, cream, 2);
             Box(230, 475, 500, 42, ink * .9f); Text(ui["watch"], 310, 483, cream, 2);
         }
-        else DrawMatchOverlay();
         if (smokeTest && renderedFrames == 3) CheckFontCache();
         batch.End(); textRenderer.EndFrame();
         GraphicsDevice.SetRenderTarget(null); CaptureFrame();
@@ -217,38 +230,26 @@ public sealed class BaseballGame : Game
             if (renderedFrames == 2) { playing = true; matchStarted = true; }
             if (renderedFrames == 3) centerCamera = true;
             if (renderedFrames == 4) { centerCamera = false; Array.Fill(match.Bases, true); }
+            if (renderedFrames == 5)
+            {
+                match = new Match(17);
+                for (var i = 0; i < 1000 && !match.Finished; i++) match.Advance();
+                if (!match.Finished) throw new InvalidOperationException("Scoreboard fixture did not finish.");
+            }
         }
         base.Draw(gameTime);
     }
 
-    private void DrawTelevisionOverlay()
-    {
-        Box(20, 20, 920, 68, ink * .92f); Text(ui["tvLabel"], 38, 27, cream, 2);
-        Text(ui[scene.PhaseKey], 38, 54, Color.Goldenrod, 2);
-        Box(20, 474, 920, 48, ink * .92f); Text(ui["tvControls"], 36, 483, cream, 2);
-        Box(20, 531, 920, 4, ink); Box(20, 531, (int)(920 * scene.Seconds / HomeRunFlight.Duration), 4, Color.Goldenrod);
-        if (scene.Paused) Text(ui["paused"], 750, 28, cream, 2);
-    }
-    private void DrawMatchOverlay()
-    {
-        Box(20, 20, 920, 66, ink); Text(ui["title"], 38, 28, cream, 2);
-        Text(ui[centerCamera ? "viewCenter" : "viewWide"], 720, 28, Color.Goldenrod, 2);
-        Text(ui.Format("score", match.AwayScore, match.HomeScore, match.Inning, ui[match.Bottom ? "bottom" : "top"], match.Outs), 38, 55, cream, 2);
-        Text(ui[match.LastPlay], 30, 105, cream, 3);
-        Box(20, 465, 920, 60, ink); Text(ui["controls"], 36, 472, cream, 2);
-        Text(ui[match.Finished ? "finished" : paused ? "paused" : "auto"], 36, 499, Color.MediumAquamarine, 2);
-        if (match.FavorRookie) Text(ui["rookie"], 690, 499, Color.Goldenrod, 2);
-    }
     private void Box(int x, int y, int w, int h, Color color) => batch.Draw(pixel, new Rectangle(x, y, w, h), color);
     private void Text(string text, int x, int y, Color color, int scale) =>
         textRenderer.Draw(text, new Rectangle(x, y, Math.Max(1, 930 - x), scale == 3 ? 38 : 24), color, scale == 3 ? 24 : 16);
 
     private void CaptureFrame()
     {
-        if (captureDirectory is null || resizeTest || (!introTest && !homeRunTest && renderedFrames != 0 && renderedFrames != 2 && renderedFrames != 3 && renderedFrames != 4)) return;
+        if (captureDirectory is null || resizeTest || (!introTest && !homeRunTest && renderedFrames != 0 && renderedFrames != 2 && renderedFrames != 3 && renderedFrames != 4 && renderedFrames != 5)) return;
         Directory.CreateDirectory(captureDirectory);
         var name = introTest ? $"intro-{Math.Min(renderedFrames, 2)}.png" : homeRunTest ? $"home-run-{Math.Min(renderedFrames, 4)}.png" : renderedFrames switch
-        { 0 => "title-ja.png", 2 => "match-ja.png", 3 => "match-center.png", _ => "match-runners.png" };
+        { 0 => "title-ja.png", 2 => "match-ja.png", 3 => "match-center.png", 4 => "match-runners.png", _ => "match-scoreboard.png" };
         using var file = File.Create(Path.Combine(captureDirectory, name)); canvas.SaveAsPng(file, canvas.Width, canvas.Height);
     }
     private void CaptureWindowFrame()
