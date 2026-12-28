@@ -84,7 +84,7 @@ internal static class DuskBallpark
             var shade = .5f + .5f * MathF.Sin(a * 3 + ring * .3f);
             var color = Color.Lerp(new(74, 83, 100), new(101, 105, 119), shade * .45f);
             if (ring <= 3) color = new Color(105, 103, 123);
-            if (ring == 1) mesh.Triangle(Ground(0, 0), Point(rings[ring], a), Point(rings[ring], b), color);
+            if (ring == 1) Dugouts.GroundTriangle(mesh, Ground(0, 0), Point(rings[ring], a), Point(rings[ring], b), color);
             else mesh.Quad(Point(rings[ring - 1], a), Point(rings[ring], a), Point(rings[ring], b), Point(rings[ring - 1], b), color);
         }
     }

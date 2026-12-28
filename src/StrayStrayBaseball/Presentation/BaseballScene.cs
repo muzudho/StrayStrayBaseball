@@ -12,6 +12,7 @@ public sealed class BaseballScene : IDisposable
     private readonly UniformPlayer players;
     private Fixture fixture = SeriesSchedule.At(0);
     public bool UniformCamera { get; set; }
+    public bool DugoutCamera { get; set; }
     private int stadiumClub;
     public void SetFixture(Fixture value)
     {
@@ -85,6 +86,7 @@ public sealed class BaseballScene : IDisposable
                 _ => (new(12, 23, -146), new(160, 70, -620), 42)
             };
         if (UniformCamera) camera = (new(-4.2f, 2.7f, 5.8f), new(-.35f, 1.0f, .7f), 38);
+        if (DugoutCamera) camera = (new(13, 7, 14), new(26, -.35f, -7), 43);
         DrawWorld(camera, ball, swing, match);
     }
 
@@ -196,6 +198,7 @@ public sealed class BaseballScene : IDisposable
                 mesh.Box(seat + new Vector3(0, 1.7f, 0), new(.5f), new(233, 183, 143));
             }
         }
+        Dugouts.Build(mesh, club);
         return mesh;
     }
     private static Vector3 Polar(float radius, float angle, float y) => new(MathF.Sin(angle) * radius, y, -MathF.Cos(angle) * radius);
