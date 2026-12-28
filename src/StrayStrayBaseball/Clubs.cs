@@ -47,6 +47,11 @@ public sealed class SeriesSchedule
     public const int GamesPerSeries = 3;
     public int CompletedGames { get; private set; }
     public Fixture Current => At(CompletedGames);
+    public void Restore(int completedGames)
+    {
+        if(completedGames is <0 or >1000000)throw new InvalidDataException("Invalid schedule.");
+        CompletedGames=completedGames;
+    }
     public static Fixture At(int completedGames)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(completedGames);

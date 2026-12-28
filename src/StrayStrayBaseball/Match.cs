@@ -1,3 +1,4 @@
+using StrayStrayBaseball.Persistence;
 namespace StrayStrayBaseball;
 
 public enum PlayKind { GroundOut, FlyOut, Strikeout, Single, Double, HomeRun, Steal, CaughtStealing }
@@ -11,7 +12,7 @@ public sealed record PlayEvent(int Number,PlayKind Kind,bool BattingHome,int Inn
 public sealed class Match(int seed, Fixture? fixture = null)
 {
     public Fixture Fixture { get; } = fixture ?? SeriesSchedule.At(0);
-    private readonly Random random = new(seed);
+    private readonly MatchRandom random = new(unchecked((uint)seed));
     private int homeBatter,awayBatter,playNumber;
     public int Inning { get; private set; } = 1;
     public bool Bottom { get; private set; }
@@ -30,6 +31,47 @@ public sealed class Match(int seed, Fixture? fixture = null)
     public PlayEvent? LastEvent { get; private set; }
     private int StealableBase => Bases[0]&&!Bases[1] ? 0 : Bases[1]&&!Bases[2] ? 1 : -1;
 
+
+    public MatchState Capture()=>new(random.State,1,Inning,Bottom,Outs,HomeScore,AwayScore,
+        (int[])HomeInnings.Clone(),(int[])AwayInnings.Clone(),(int[])BaseRunners.Clone(),
+        homeBatter,awayBatter,playNumber,Finished,FavorRookie,LastBattingHome,LastPlay,LastEvent);
+    public static Match Restore(MatchState state,Fixture fixture)
+    {
+        if(state.RandomVersion!=1 || state.RandomState==0 || state.Inning is <1 or >9 ||
+            state.Outs is <0 or >2 || state.HomeBatter is <0 or >8 || state.AwayBatter is <0 or >8 ||
+            state.HomeScore<0 || state.AwayScore<0 || state.PlayNumber<0 ||
+            state.HomeInnings?.Length!=9 || state.AwayInnings?.Length!=9 || state.BaseRunners?.Length!=3 ||
+            state.HomeInnings.Any(x=>x<0) || state.AwayInnings.Any(x=>x<0) ||
+            state.HomeInnings.Sum(x=>(long)x)!=state.HomeScore || state.AwayInnings.Sum(x=>(long)x)!=state.AwayScore ||
+            state.BaseRunners.Any(x=>x is <-1 or >8) ||
+            state.BaseRunners.Where(x=>x>=0).Distinct().Count()!=state.BaseRunners.Count(x=>x>=0) ||
+            (state.Finished && (state.Inning!=9 || !state.Bottom)))
+            throw new InvalidDataException("Invalid match state.");
+        var result=new Match(7,fixture);
+        result.random.State=state.RandomState;result.Inning=state.Inning;result.Bottom=state.Bottom;
+        result.Outs=state.Outs;result.HomeScore=state.HomeScore;result.AwayScore=state.AwayScore;
+        state.HomeInnings.CopyTo(result.HomeInnings,0);state.AwayInnings.CopyTo(result.AwayInnings,0);
+        state.BaseRunners.CopyTo(result.BaseRunners,0);
+        for(var i=0;i<3;i++)result.Bases[i]=result.BaseRunners[i]>=0;
+        result.homeBatter=state.HomeBatter;result.awayBatter=state.AwayBatter;result.playNumber=state.PlayNumber;
+        result.Finished=state.Finished;result.FavorRookie=state.FavorRookie;
+        result.LastBattingHome=state.LastBattingHome;result.LastPlay=state.LastPlay;
+        result.LastEvent=state.LastEvent;
+        if(!new[]{"PLAY BALL","OUT","SINGLE","DOUBLE","HOME RUN","STEAL","CAUGHT STEALING","FULL TIME"}.Contains(state.LastPlay))
+            throw new InvalidDataException("Unknown saved play.");
+        if(state.LastEvent is {} p)
+        {
+            if(!Enum.IsDefined(p.Kind) || p.Number!=state.PlayNumber || p.Inning is <1 or >9 ||
+                p.BatterSlot is <0 or >8 || p.OutsBefore is <0 or >2 ||
+                p.BeforeRunners?.Length!=3 || p.AfterRunners?.Length!=3 || p.Movements is null || p.Movements.Count>4 ||
+                p.BeforeRunners.Concat(p.AfterRunners).Any(x=>x is <-1 or >8) ||
+                p.Movements.Any(m=>m.Slot is <0 or >8 || m.From is <0 or >3 || m.To<m.From || m.To>4) ||
+                p.AwayScoreBefore<0 || p.HomeScoreBefore<0 || p.AwayScoreBefore>state.AwayScore || p.HomeScoreBefore>state.HomeScore)
+                throw new InvalidDataException("Invalid saved animation event.");
+        }
+        else if(state.PlayNumber!=0)throw new InvalidDataException("Missing saved play.");
+        return result;
+    }
     public void Advance()
     {
         if(Finished)return;

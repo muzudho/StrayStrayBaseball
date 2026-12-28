@@ -28,3 +28,5 @@ jobs:
 
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --dugout-test
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --motion-test
+
+      - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --save-test

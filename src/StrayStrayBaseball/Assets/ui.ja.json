@@ -4,8 +4,8 @@
   "score": "ビジター {0} － ホーム {1}    {2}回{3}    {4}アウト",
   "bottom": "裏",
   "top": "表",
-  "controls": "Space：停止  Tab：早送り  A：追尾  C：投球  U：選手  D：ベンチ  V：周辺",
-  "finished": "試合終了  Enter：次の試合へ",
+  "controls": "Space：停止  Tab：早送り  F8：連続観戦  A：追尾  D：ベンチ  V：周辺",
+  "finished": "試合終了　次の試合へ自動で進みます（Enterで早送り）",
   "paused": "一時停止中",
   "auto": "おまかせで試合進行中",
   "rookie": "若手起用を要望中",
@@ -98,5 +98,15 @@
   "viewReturn": "試合終了、ベンチへ戻ります",
   "viewHomeBench": "ホーム側ダグアウト",
   "viewAwayBench": "ビジター側ダグアウト",
-  "storyWatching": "さあ、どうなりますかしら！"
+  "storyWatching": "さあ、どうなりますかしら！",
+  "timerIntro": "台詞は自動で次へ進みます",
+  "timerBroadcast": "ホームラン中継中",
+  "timerExchange": "選手の交代が終わると次へ進みます",
+  "timerPlay": "打球処理・走塁中",
+  "timerPitch": "次の投球へ",
+  "timerNext": "次の試合まで {0} 秒",
+  "timerStart": "自動観戦を開始するまで {0} 秒",
+  "timerUpdate": "新版を準備済み：プレーの区切りで保存・更新します",
+  "saveLoadError": "セーブを読み込めません。元のファイルを保持しています。",
+  "saveWriteError": "保存できませんでした。空き容量と保存先を確認してください。"
 }

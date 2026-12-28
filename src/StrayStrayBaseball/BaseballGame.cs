@@ -6,7 +6,7 @@ using StrayStrayBaseball.Presentation;
 
 namespace StrayStrayBaseball;
 
-public sealed class BaseballGame : Game
+public sealed partial class BaseballGame : Game
 {
     private readonly GraphicsDeviceManager graphics;
     private SpriteBatch batch = null!;
@@ -46,7 +46,7 @@ public sealed class BaseballGame : Game
             SynchronizeWithVerticalRetrace = true, GraphicsProfile = GraphicsProfile.Reach,
             PreferMultiSampling = false
         };
-        Window.Title = "Stray! Stray! Baseball";
+        Window.Title = "Stray! Stray! Baseball - v"+typeof(BaseballGame).Assembly.GetName().Version?.ToString(3);
         Window.AllowUserResizing = true;
         Window.ClientSizeChanged += OnWindowSizeChanged;
         IsMouseVisible = true;
@@ -68,27 +68,42 @@ public sealed class BaseballGame : Game
         story = new StoryPanel(GraphicsDevice, pixel, textRenderer, ui);
         clubs = new ClubPresentation(GraphicsDevice, pixel, textRenderer, ui);
         scoreboard = new ScoreboardPanel(pixel, textRenderer, ui, clubs);
+        InitializePersistence();
     }
 
     protected override void Update(GameTime gameTime)
     {
-        var keys = Keyboard.GetState(); var mouse = Mouse.GetState();
+        if(watchTest)gameTime=new GameTime(gameTime.TotalGameTime,TimeSpan.FromSeconds(3));
+        var keys = watchTest?new KeyboardState():Keyboard.GetState(); var mouse = watchTest?new MouseState():Mouse.GetState();
+        if(watchTest&&schedule.CompletedGames>=4)
+        {
+            if(!TrySave())throw new InvalidOperationException("Auto-watch checkpoint failed.");
+            var saved=saves!.Load()!;
+            if(saved.CompletedGames!=4 || saved.Match.HomeScore!=match.HomeScore || saved.Match.AwayScore!=match.AwayScore)
+                throw new InvalidOperationException("Auto-watch resume differs.");
+            Console.WriteLine("Auto-watch PASS: four games advanced without input, opponent/venue rotated, timers drawn and saved.");
+            Exit();return;
+        }
+        if(watchTest&&renderedFrames>15000)throw new TimeoutException("Auto-watch did not advance.");
         bool Press(Keys key) => keys.IsKeyDown(key) && previous.IsKeyUp(key);
-        void Remember() { previous = keys; previousMouse = mouse; }
+        void Remember() { previous = keys; previousMouse = mouse; ServicePersistence(gameTime.ElapsedGameTime.TotalSeconds); }
         if (introTest || resizeTest || levelTourTest || clubTourTest || dugoutTourTest || motionTourTest)
         {
             ConfigureInspection(); Remember(); base.Update(gameTime); return;
         }
+        if(Press(Keys.F8)){autoWatching=!autoWatching;titleAge=0;resultsAge=0;TrySave();}
+        AutomaticAdvance(gameTime.ElapsedGameTime.TotalSeconds);
         if (introActive)
         {
-            if (Press(Keys.Escape)) { introActive = false; playing = false; }
+            if (Press(Keys.Escape)) { introActive = false; playing = false; autoWatching=false; }
             else
             {
                 var bounds = Window.ClientBounds;
                 var click = mouse.LeftButton == ButtonState.Pressed && previousMouse.LeftButton == ButtonState.Released
                     && GameLayout.Fit(bounds.Width, bounds.Height).Contains(mouse.Position);
                 if (Press(Keys.Enter) || click) intro.Advance();
-                else intro.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+                else if(!paused) intro.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+                if(Press(Keys.Space))paused=!paused;
                 if (Press(Keys.C)) { centerCamera = !centerCamera; scene.UniformCamera = false; scene.DugoutCamera = false; }
                 if (Press(Keys.V)) { centerCamera = false; scene.UniformCamera = false; scene.DugoutCamera = false; scene.CycleVenueView(); }
                 if (Press(Keys.A)) { centerCamera = false; scene.UniformCamera = false; scene.DugoutCamera = false; scene.SetVenueView(0); scene.ActionCamera = !scene.ActionCamera; }
@@ -122,18 +137,10 @@ public sealed class BaseballGame : Game
             }
             Remember(); base.Update(gameTime); return;
         }
-        if (Press(Keys.Escape)) { if (playing) playing = false; else Exit(); }
+        if (Press(Keys.Escape)) { if (playing) { playing = false; autoWatching=false; } else Exit(); }
         if (Press(Keys.Enter) && !(playing && match.Finished && activePlay is not null))
         {
-            if (match.Finished)
-            {
-                schedule.Complete(match);
-                match = new Match(Random.Shared.Next(), schedule.Current);
-                scene.SetFixture(match.Fixture);
-                matchStarted = false; elapsed = 0; paused = false; activePlay = null;
-            }
-            if (!matchStarted) { intro.Reset(); introActive = true; playing = false; }
-            else playing = true;
+            BeginOrResumeMatch();
         }
         if (playing && Press(Keys.Space)) paused = !paused;
         if (playing && Press(Keys.C)) { centerCamera = !centerCamera; scene.UniformCamera = false; scene.DugoutCamera = false; }
@@ -147,12 +154,13 @@ public sealed class BaseballGame : Game
             elapsed += gameTime.ElapsedGameTime.TotalSeconds * (keys.IsKeyDown(Keys.Tab) ? 4 : 1);
             if(activePlay is not null)
             {
-                if(elapsed >= PlayMotion.Duration(activePlay)) { activePlay = null; elapsed = 0; }
+                if(elapsed >= PlayMotion.Duration(activePlay)) { activePlay = null; elapsed = 0; TrySave(); }
             }
             else if(!match.Finished && elapsed >= PlayMotion.PitchSeconds)
             {
                 elapsed = 0; match.Advance(); activePlay = match.LastEvent;
                 if(activePlay?.Kind == PlayKind.HomeRun) { television = true; scene.Reset(); scene.Seek(1.2f); }
+                TrySave();
             }
         }
         if (smokeTest && renderedFrames >= 6)
@@ -291,6 +299,7 @@ public sealed class BaseballGame : Game
             Box(230, 435, 500, 32, ink * .9f); Text(ui["tvWatch"], 333, 438, cream, 2);
             Box(230, 475, 500, 42, ink * .9f); Text(ui["watch"], 310, 483, cream, 2);
         }
+        if(!InspectionMode)DrawTimer(batch,active);
         if (smokeTest && renderedFrames == 3) CheckFontCache();
         batch.End(); textRenderer.EndFrame();
         GraphicsDevice.SetRenderTarget(null); CaptureFrame();
@@ -324,6 +333,15 @@ public sealed class BaseballGame : Game
 
     private void CaptureFrame()
     {
+        if(watchTest)
+        {
+            if(captureDirectory is null)return;
+            var bit= !playing&&!introActive?1:introActive?2:match.Finished&&activePlay is null?8:playing&&activePlay is not null?4:0;
+            if(bit==0 || (watchCaptures&bit)!=0)return;
+            watchCaptures|=bit;Directory.CreateDirectory(captureDirectory);
+            using var shot=File.Create(Path.Combine(captureDirectory,$"watch-{bit}.png"));canvas.SaveAsPng(shot,canvas.Width,canvas.Height);
+            return;
+        }
         if (captureDirectory is null || resizeTest || (!motionTourTest && !dugoutTourTest && !clubTourTest && !levelTourTest && !introTest && !homeRunTest && renderedFrames != 0 && renderedFrames != 2 && renderedFrames != 3 && renderedFrames != 4 && renderedFrames != 5)) return;
         Directory.CreateDirectory(captureDirectory);
         var name = motionTourTest ? $"motion-{renderedFrames:00}.png" : dugoutTourTest ? "dugout.png" : clubTourTest ? $"club-{renderedFrames:00}.png" : levelTourTest ? $"level-{Math.Min(renderedFrames, 4)}.png" : introTest ? $"intro-{Math.Min(renderedFrames, 2)}.png" : homeRunTest ? $"home-run-{Math.Min(renderedFrames, 4)}.png" : renderedFrames switch
@@ -364,6 +382,7 @@ public sealed class BaseballGame : Game
     protected override void UnloadContent()
     {
         Window.ClientSizeChanged -= OnWindowSizeChanged;
+        if(!channelExiting)TrySave();
         clubs.Dispose(); story.Dispose(); nightSky.Dispose(); scene.Dispose(); textRenderer.Dispose(); canvas.Dispose(); title.Dispose(); pixel.Dispose(); batch.Dispose();
         base.UnloadContent();
     }

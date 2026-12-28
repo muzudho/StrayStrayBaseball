@@ -10,7 +10,8 @@ C# / .NET 10 / MonoGame DesktopGL。野球の試合は3Dで描画し、タイト
 dotnet run --project src/StrayStrayBaseball
 ```
 
-- Enter: 試合前の応援へ／台詞を次へ／試合終了後は新しい試合
+- Enter: 観戦開始／台詞や結果表示を早送り
+- F8: 連続観戦のオン／オフ
 - H: 3Dホームラン中継デモ（タイトル・試合画面から）
 - A: 走者・打球処理を追うプレーカメラ
 - D: ホーム／ビジターのダグアウトを順に見る
@@ -134,3 +135,8 @@ Aで走者／守備を追うカメラ、Dで両側のベンチ、Uで打席付�
     dotnet run --project src/StrayStrayBaseball -c Release -- --motion-test
     dotnet run --project src/StrayStrayBaseball -c Release -- --motion-tour-test --capture artifacts/motion
     dotnet run --project src/StrayStrayBaseball -c Release -- --dugout-test
+
+## ずっと観戦する・続きから再開する
+
+タイトル、台詞、試合、結果表示から次の試合へ自動で進みます。タイマーバーで今の段階の進み具合を表示します。
+自動保存から試合とアニメーションの続きへ復帰します。[保存とチャンネル](docs/SaveAndChannel.md)を参照してください。
