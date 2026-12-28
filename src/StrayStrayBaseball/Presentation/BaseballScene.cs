@@ -7,7 +7,7 @@ public sealed class BaseballScene : IDisposable
 {
     private readonly GraphicsDevice device;
     private readonly BasicEffect effect;
-    private readonly VertexBuffer stadium, sphere, bat, runner;
+    private readonly VertexBuffer stadium, sphere, bat, runner, sky;
     public float Seconds { get; private set; }
     public bool Paused { get; set; }
     public bool Finished => Seconds >= HomeRunFlight.Duration;
@@ -17,9 +17,10 @@ public sealed class BaseballScene : IDisposable
     public BaseballScene(GraphicsDevice device)
     {
         this.device = device;
-        effect = new BasicEffect(device) { VertexColorEnabled = true, LightingEnabled = false };
+        effect = new BasicEffect(device) { VertexColorEnabled = true, LightingEnabled = false, FogColor = DuskPalette.Horizon.ToVector3(), FogStart = 260, FogEnd = 1500 };
         stadium = Buffer(BuildStadium());
-        var ballMesh = new Mesh();
+        sky = Buffer(DuskSky.Build());
+        var ballMesh = new WorldMesh();
         for (var latitude = 0; latitude < 8; latitude++)
             for (var longitude = 0; longitude < 12; longitude++)
             {
@@ -33,10 +34,10 @@ public sealed class BaseballScene : IDisposable
                     Point(latitude + 1, longitude + 1), Point(latitude, longitude + 1), Color.White);
             }
         sphere = Buffer(ballMesh);
-        var batMesh = new Mesh();
+        var batMesh = new WorldMesh();
         batMesh.Box(new(0, 0, 0), new(.12f, 1.3f, .12f), new Color(230, 173, 94));
         bat = Buffer(batMesh);
-        var runnerMesh = new Mesh();
+        var runnerMesh = new WorldMesh();
         Player(runnerMesh, Vector3.Zero, new Color(221, 113, 74));
         runner = Buffer(runnerMesh);
     }
@@ -45,9 +46,15 @@ public sealed class BaseballScene : IDisposable
     public void Seek(float seconds) => Seconds = Math.Clamp(seconds, 0, HomeRunFlight.Duration);
     public void Update(float elapsed) { if (!Paused) Seconds = Math.Min(HomeRunFlight.Duration, Seconds + elapsed); }
 
+    public int VenueView { get; private set; }
+    private static readonly string[] VenueViewKeys = ["viewWide", "viewGarage", "viewBus", "viewMagic", "viewTown"];
+    public string VenueViewKey => VenueViewKeys[VenueView];
+    public void SetVenueView(int view) => VenueView = Math.Clamp(view, 0, 4);
+    public void CycleVenueView() => VenueView = (VenueView + 1) % 5;
+
     public static (Vector3 Position, Vector3 Target, float Fov) MatchCamera(bool centerCamera) => centerCamera
         ? (new(0, 4.5f, -55), new(0, 1.2f, 0), 28)
-        : (new(46, 57, 48), new(0, 0, -49), 62);
+        : (new(52, 26, 65), new(0, 12, -65), 52);
 
     public void DrawMatch(Match match, float cycle, bool centerCamera, bool panoramic = false)
     {
@@ -56,6 +63,14 @@ public sealed class BaseballScene : IDisposable
         var swing = Math.Clamp((phase - .65f) / .2f, 0, 1);
         var camera = MatchCamera(centerCamera);
         if (panoramic && !centerCamera) camera.Fov = 36;
+        if (!centerCamera && VenueView != 0)
+            camera = VenueView switch
+            {
+                1 => (new(-78, 10, -139), new(-50, 4, -166), 42),
+                2 => (new(-104, 9, 36), new(-133, 3, 15), 42),
+                3 => (new(40, 12, 57), new(84, 5, 18), 42),
+                _ => (new(12, 23, -146), new(160, 70, -620), 42)
+            };
         DrawWorld(camera, ball, swing, match);
     }
 
@@ -64,12 +79,17 @@ public sealed class BaseballScene : IDisposable
 
     private void DrawWorld((Vector3 Position, Vector3 Target, float Fov) camera, Vector3 ball, float swing, Match? match)
     {
-        device.Clear(new Color(115, 166, 192));
+        device.Clear(DuskPalette.Horizon);
         device.BlendState = BlendState.Opaque;
         device.DepthStencilState = DepthStencilState.Default;
         device.RasterizerState = RasterizerState.CullNone;
         effect.View = Matrix.CreateLookAt(camera.Position, camera.Target, Vector3.Up);
-        effect.Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.ToRadians(camera.Fov), device.Viewport.AspectRatio, .1f, 500);
+        effect.Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.ToRadians(camera.Fov), device.Viewport.AspectRatio, .1f, 2500);
+        device.DepthStencilState = DepthStencilState.None;
+        effect.FogEnabled = false;
+        Render(sky, Matrix.CreateTranslation(camera.Position));
+        device.DepthStencilState = DepthStencilState.Default;
+        effect.FogEnabled = true;
         Render(stadium, Matrix.Identity);
         if (match is not null)
         {
@@ -93,26 +113,26 @@ public sealed class BaseballScene : IDisposable
             device.DrawPrimitives(PrimitiveType.TriangleList, 0, mesh.VertexCount / 3);
         }
     }
-    private VertexBuffer Buffer(Mesh mesh)
+    private VertexBuffer Buffer(WorldMesh mesh)
     {
         var result = new VertexBuffer(device, typeof(VertexPositionColor), mesh.Vertices.Count, BufferUsage.WriteOnly);
         result.SetData(mesh.Vertices.ToArray());
         return result;
     }
 
-    private static Mesh BuildStadium()
+    internal static WorldMesh BuildStadium()
     {
-        var mesh = new Mesh();
-        var turf = new Color(79, 127, 99);
-        var dirt = new Color(190, 142, 104);
+        var mesh = new WorldMesh();
+        var turf = new Color(85, 115, 110);
+        var dirt = new Color(192, 143, 125);
         var chalk = new Color(255, 238, 196);
         // Large flat park ground with a striped outfield fan.
-        mesh.Quad(new(-180, -.12f, 40), new(180, -.12f, 40), new(180, -.12f, -180), new(-180, -.12f, -180), new(74, 110, 87));
+        DuskBallpark.Build(mesh);
         for (var i = 0; i < 40; i++)
         {
             var a = -.9f + i * 1.8f / 40;
             var b = a + 1.8f / 40;
-            mesh.Triangle(Vector3.Zero, Polar(110, a, 0), Polar(110, b, 0), i % 4 < 2 ? turf : new(88, 139, 107));
+            mesh.Triangle(Vector3.Zero, Polar(110, a, 0), Polar(110, b, 0), i % 4 < 2 ? turf : new(100, 130, 120));
         }
         Vector3 home = new(0, .025f, 0), first = new(19.4f, .025f, -19.4f), second = new(0, .025f, -38.8f), third = new(-19.4f, .025f, -19.4f);
         mesh.Quad(home, first, second, third, dirt);
@@ -131,14 +151,14 @@ public sealed class BaseballScene : IDisposable
         {
             var a = -.9f + segment * 1.8f / 64;
             var b = a + 1.8f / 64;
-            mesh.Quad(Polar(110, a, 0), Polar(110, b, 0), Polar(110, b, 3), Polar(110, a, 3), new(38, 65, 80));
+            mesh.Quad(Polar(110, a, 0), Polar(110, b, 0), Polar(110, b, 3), Polar(110, a, 3), new(56, 60, 91));
             mesh.Line(Polar(110, a, 3.04f), Polar(110, b, 3.04f), .3f, chalk);
             for (var row = 0; row < 8; row++)
             {
                 var r = 112 + row * 3.4f;
                 var y = 1 + row * 1.2f;
-                mesh.Quad(Polar(r, a, y), Polar(r, b, y), Polar(r + 3.4f, b, y), Polar(r + 3.4f, a, y), new(142, 145, 147));
-                mesh.Quad(Polar(r, a, y), Polar(r, b, y), Polar(r, b, y - 1.2f), Polar(r, a, y - 1.2f), new(100, 111, 122));
+                mesh.Quad(Polar(r, a, y), Polar(r, b, y), Polar(r + 3.4f, b, y), Polar(r + 3.4f, a, y), new(144, 126, 149));
+                mesh.Quad(Polar(r, a, y), Polar(r, b, y), Polar(r, b, y - 1.2f), Polar(r, a, y - 1.2f), new(95, 88, 120));
                 var seat = HomeRunFlight.SeatPosition(row, segment);
                 var color = seatColors[(row + segment / 4) % seatColors.Length];
                 mesh.Box(seat + new Vector3(0, .35f, 0), new(1.45f, .35f, 1.4f), color);
@@ -155,7 +175,7 @@ public sealed class BaseballScene : IDisposable
         return mesh;
     }
     private static Vector3 Polar(float radius, float angle, float y) => new(MathF.Sin(angle) * radius, y, -MathF.Cos(angle) * radius);
-    private static void Player(Mesh mesh, Vector3 p, Color jersey)
+    private static void Player(WorldMesh mesh, Vector3 p, Color jersey)
     {
         mesh.Box(p + new Vector3(-.16f, .35f, 0), new(.2f, .7f, .3f), new(239, 231, 207));
         mesh.Box(p + new Vector3(.16f, .35f, 0), new(.2f, .7f, .3f), new(239, 231, 207));
@@ -163,34 +183,6 @@ public sealed class BaseballScene : IDisposable
         mesh.Box(p + new Vector3(0, 1.8f, 0), new(.43f), new(238, 190, 151));
         mesh.Box(p + new Vector3(0, 2.04f, 0), new(.5f, .14f, .5f), jersey);
     }
-    public void Dispose() { stadium.Dispose(); sphere.Dispose(); bat.Dispose(); runner.Dispose(); effect.Dispose(); }
+    public void Dispose() { stadium.Dispose(); sphere.Dispose(); bat.Dispose(); runner.Dispose(); sky.Dispose(); effect.Dispose(); }
 
-    private sealed class Mesh
-    {
-        public List<VertexPositionColor> Vertices { get; } = [];
-        public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color)
-        {
-            Vertices.Add(new(a, color)); Vertices.Add(new(b, color)); Vertices.Add(new(c, color));
-        }
-        public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
-        { Triangle(a, b, c, color); Triangle(a, c, d, color); }
-        public void Line(Vector3 a, Vector3 b, float width, Color color)
-        {
-            var direction = b - a;
-            var side = Vector3.Normalize(new Vector3(-direction.Z, 0, direction.X)) * width / 2;
-            Quad(a - side, b - side, b + side, a + side, color);
-        }
-        public void Box(Vector3 center, Vector3 size, Color color)
-        {
-            var low = center - size / 2; var high = center + size / 2;
-            Vector3 a = new(low.X, low.Y, low.Z), b = new(high.X, low.Y, low.Z), c = new(high.X, low.Y, high.Z), d = new(low.X, low.Y, high.Z);
-            var up = Vector3.Up * size.Y;
-            Quad(a + up, b + up, c + up, d + up, color);
-            Quad(a, b, b + up, a + up, color * .67f);
-            Quad(b, c, c + up, b + up, color * .82f);
-            Quad(c, d, d + up, c + up, color * .9f);
-            Quad(d, a, a + up, d + up, color * .74f);
-            Quad(d, c, b, a, color * .6f);
-        }
-    }
 }

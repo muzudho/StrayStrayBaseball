@@ -60,7 +60,7 @@ public sealed class StoryPanel : IDisposable
         if (sourceHeight > background.Height)
         { sourceHeight = background.Height; sourceWidth = (int)(sourceHeight * panel.Width / (float)panel.Height); }
         batch.Draw(background, panel, new Rectangle((background.Width - sourceWidth) / 2, (background.Height - sourceHeight) / 2, sourceWidth, sourceHeight), Color.White);
-        batch.Draw(pixel, panel, Ink * .12f);
+        batch.Draw(pixel, panel, DuskPalette.StoryShade * .09f);
         var scale = Math.Min(330f / character.Width, (panel.Height - 8f) / character.Height);
         var w = (int)(character.Width * scale); var h = (int)(character.Height * scale);
         batch.Draw(character, new Rectangle(18 + (330 - w) / 2, panel.Bottom - h, w, h), Color.White);

@@ -18,7 +18,7 @@ public sealed class BaseballGame : Game
     private ScoreboardPanel scoreboard = null!;
     private readonly MatchIntro intro = new();
     private bool television, centerCamera, introActive, matchStarted;
-    private readonly bool homeRunTest, smokeTest, introTest, resizeTest;
+    private readonly bool homeRunTest, smokeTest, introTest, resizeTest, levelTourTest;
     private readonly string? captureDirectory;
     private Texture2D pixel = null!, title = null!;
     private RenderTarget2D canvas = null!;
@@ -31,10 +31,10 @@ public sealed class BaseballGame : Game
     private readonly Color ink = new(27, 34, 59), cream = new(255, 236, 198);
     private static readonly Point[] ResizeCases = [new(1280, 720), new(1000, 1000), new(1600, 720), new(720, 1000), new(1280, 720)];
 
-    public BaseballGame(bool smokeTest = false, string? captureDirectory = null, bool homeRunTest = false, bool introTest = false, bool resizeTest = false)
+    public BaseballGame(bool smokeTest = false, string? captureDirectory = null, bool homeRunTest = false, bool introTest = false, bool resizeTest = false, bool levelTourTest = false)
     {
         this.smokeTest = smokeTest; this.homeRunTest = homeRunTest;
-        this.introTest = introTest; this.resizeTest = resizeTest;
+        this.introTest = introTest; this.resizeTest = resizeTest; this.levelTourTest = levelTourTest;
         television = homeRunTest;
         this.captureDirectory = captureDirectory;
         graphics = new GraphicsDeviceManager(this)
@@ -71,7 +71,7 @@ public sealed class BaseballGame : Game
         var keys = Keyboard.GetState(); var mouse = Mouse.GetState();
         bool Press(Keys key) => keys.IsKeyDown(key) && previous.IsKeyUp(key);
         void Remember() { previous = keys; previousMouse = mouse; }
-        if (introTest || resizeTest)
+        if (introTest || resizeTest || levelTourTest)
         {
             ConfigureInspection(); Remember(); base.Update(gameTime); return;
         }
@@ -86,6 +86,7 @@ public sealed class BaseballGame : Game
                 if (Press(Keys.Enter) || click) intro.Advance();
                 else intro.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
                 if (Press(Keys.C)) centerCamera = !centerCamera;
+                if (Press(Keys.V)) { centerCamera = false; scene.CycleVenueView(); }
                 if (intro.Step == IntroStep.Finished) { introActive = false; playing = true; matchStarted = true; }
             }
             Remember(); base.Update(gameTime); return;
@@ -115,6 +116,7 @@ public sealed class BaseballGame : Game
         }
         if (playing && Press(Keys.Space)) paused = !paused;
         if (playing && Press(Keys.C)) centerCamera = !centerCamera;
+        if (playing && Press(Keys.V)) { centerCamera = false; scene.CycleVenueView(); }
         if (playing && Press(Keys.R)) match.FavorRookie = !match.FavorRookie;
         if (playing && !paused && !match.Finished)
         {
@@ -135,16 +137,22 @@ public sealed class BaseballGame : Game
 
     private void ConfigureInspection()
     {
-        var count = resizeTest ? ResizeCases.Length : 3;
+        var count = levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
         if (renderedFrames >= count)
         {
             if (match.Inning != 1 || match.Outs != 0 || match.HomeScore != 0 || match.AwayScore != 0)
                 throw new InvalidOperationException("Match advanced during the opening inspection.");
-            Console.WriteLine(resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
+            Console.WriteLine(levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
             Exit(); return;
         }
         if (configuredTestFrame == renderedFrames) return;
         configuredTestFrame = renderedFrames;
+        if (levelTourTest)
+        {
+            playing = true; introActive = false; television = false; centerCamera = false;
+            scene.SetVenueView(renderedFrames);
+            return;
+        }
         if (resizeTest)
         {
             var size = ResizeCases[renderedFrames];
@@ -204,7 +212,7 @@ public sealed class BaseballGame : Game
             else
             {
                 Box(16, 12, 335, 30, ink * .9f);
-                Text(ui[television ? "tvLabel" : centerCamera ? "viewCenter" : "viewWide"], 28, 15, cream, 2);
+                Text(ui[television ? "tvLabel" : centerCamera ? "viewCenter" : scene.VenueViewKey], 28, 15, cream, 2);
             }
         }
         else
@@ -246,9 +254,9 @@ public sealed class BaseballGame : Game
 
     private void CaptureFrame()
     {
-        if (captureDirectory is null || resizeTest || (!introTest && !homeRunTest && renderedFrames != 0 && renderedFrames != 2 && renderedFrames != 3 && renderedFrames != 4 && renderedFrames != 5)) return;
+        if (captureDirectory is null || resizeTest || (!levelTourTest && !introTest && !homeRunTest && renderedFrames != 0 && renderedFrames != 2 && renderedFrames != 3 && renderedFrames != 4 && renderedFrames != 5)) return;
         Directory.CreateDirectory(captureDirectory);
-        var name = introTest ? $"intro-{Math.Min(renderedFrames, 2)}.png" : homeRunTest ? $"home-run-{Math.Min(renderedFrames, 4)}.png" : renderedFrames switch
+        var name = levelTourTest ? $"level-{Math.Min(renderedFrames, 4)}.png" : introTest ? $"intro-{Math.Min(renderedFrames, 2)}.png" : homeRunTest ? $"home-run-{Math.Min(renderedFrames, 4)}.png" : renderedFrames switch
         { 0 => "title-ja.png", 2 => "match-ja.png", 3 => "match-center.png", 4 => "match-runners.png", _ => "match-scoreboard.png" };
         using var file = File.Create(Path.Combine(captureDirectory, name)); canvas.SaveAsPng(file, canvas.Width, canvas.Height);
     }
