@@ -31,7 +31,13 @@ public static class Clubs
         new("personOffice",1.02f,.98f), new("personMagician",1.04f,.96f)
     ];
     // Regional/occupational club identities do not restrict who can join.
-    public static ClubPlayer Player(Club club, int slot) => People[(Math.Abs(slot % 9) + club.Id * 2) % People.Length];
+    public static ClubPlayer Player(Club club, int slot)
+    {
+        var person=People[(Math.Abs(slot % 9)+club.Id*2)%People.Length];
+        if(club.Id==2 && person.OccupationKey=="personRobot")return person with{OccupationKey="personMealRobot"};
+        if(club.Id==3 && person.OccupationKey=="personOffice")return person with{OccupationKey="personFuture"};
+        return person;
+    }
 }
 
 public sealed record Fixture(Club Away, Club Home, int SeriesNumber, int GameInSeries)

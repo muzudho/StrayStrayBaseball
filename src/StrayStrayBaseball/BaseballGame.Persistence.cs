@@ -17,7 +17,7 @@ public sealed partial class BaseballGame
     private string? channelSession;
     private string saveMessage="";
     public int ChannelExitCode {get;private set;}
-    private bool InspectionMode=>smokeTest||homeRunTest||introTest||resizeTest||levelTourTest||clubTourTest||dugoutTourTest||motionTourTest;
+    private bool InspectionMode=>smokeTest||homeRunTest||introTest||resizeTest||levelTourTest||clubTourTest||dugoutTourTest||motionTourTest||rosterTourTest;
     public void ConfigureRuntime(string[] args)
     {
         string? Value(string flag)
@@ -25,7 +25,8 @@ public sealed partial class BaseballGame
             var i=Array.IndexOf(args,flag);
             return i<0?null:i+1<args.Length?args[i+1]:throw new ArgumentException("Missing "+flag);
         }
-        watchTest=args.Contains("--watch-test");
+        watchTest=args.Contains("--watch-test")||args.Contains("--roster-watch-test");
+        if(args.Contains("--roster-watch-test"))playerDataVisible=true;
         if(watchTest){IsFixedTimeStep=false;graphics.SynchronizeWithVerticalRetrace=false;}
         channelSession=Value("--channel-session");
         var channelSave=Value("--channel-save");
@@ -63,7 +64,7 @@ public sealed partial class BaseballGame
     internal SessionSave CaptureSession()=>new(SaveStore.Schema,SaveStore.Product,schedule.CompletedGames,match.Capture(),
         autoWatching,paused,playing,matchStarted,introActive,intro.Age,activePlay is not null,elapsed,
         television,scene.Seconds,scene.Paused,titleAge,resultsAge,centerCamera,scene.UniformCamera,
-        scene.ActionCamera,scene.VenueView,scene.DugoutCamera?(scene.AwayDugout?2:1):0,DateTimeOffset.UtcNow);
+        scene.ActionCamera,scene.VenueView,scene.DugoutCamera?(scene.AwayDugout?2:1):0,DateTimeOffset.UtcNow,playerDataVisible,playerData.Opponent,playerData.Selected);
     private void RestoreSession(SessionSave s)
     {
         SaveStore.Validate(s);schedule.Restore(s.CompletedGames);match=Match.Restore(s.Match,schedule.Current);
@@ -74,6 +75,7 @@ public sealed partial class BaseballGame
         scene.SetFixture(match.Fixture);scene.SetVenueView(s.VenueView);
         scene.UniformCamera=s.UniformCamera;scene.ActionCamera=s.ActionCamera;
         scene.DugoutCamera=false;if(s.DugoutView!=0)scene.SetDugoutView(s.DugoutView==1);
+        playerDataVisible=s.PlayerDataVisible;playerData.Opponent=s.OpponentData;playerData.Selected=s.SelectedPlayer;
     }
     private bool TrySave()
     {
@@ -175,9 +177,10 @@ public sealed partial class BaseballGame
         else{progress=(float)(titleAge/TitleWaitSeconds);label=autoWatching?ui.Format("timerStart",Math.Max(0,(int)Math.Ceiling(TitleWaitSeconds-titleAge))):ui["watch"];}
         if(!string.IsNullOrEmpty(saveMessage))label=saveMessage;
         else if(updatePending)label=ui["timerUpdate"];
-        var y=active?495:405;
-        batch.Draw(pixel,new Rectangle(350,y,575,16),ink*.85f);
-        textRenderer.Draw(label,new Rectangle(358,y,558,16),cream,10);
+        var compact=active&&playerDataVisible;
+        var y=compact?515:active?495:405;var x=compact?520:350;var width=compact?425:575;
+        batch.Draw(pixel,new Rectangle(x,y,width,16),ink*.85f);
+        textRenderer.Draw(label,new Rectangle(x+8,y,width-16,16),cream,10);
         batch.Draw(pixel,new Rectangle(0,534,960,6),ink);
         batch.Draw(pixel,new Rectangle(0,534,(int)(960*Math.Clamp(progress,0,1)),6),new Color(123,239,222));
     }

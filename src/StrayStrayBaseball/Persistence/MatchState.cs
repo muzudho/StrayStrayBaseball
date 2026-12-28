@@ -2,7 +2,7 @@ namespace StrayStrayBaseball.Persistence;
 public sealed record MatchState(uint RandomState,int RandomVersion,int Inning,bool Bottom,int Outs,
     int HomeScore,int AwayScore,int[] HomeInnings,int[] AwayInnings,int[] BaseRunners,
     int HomeBatter,int AwayBatter,int PlayNumber,bool Finished,bool FavorRookie,
-    bool LastBattingHome,string LastPlay,PlayEvent? LastEvent);
+    bool LastBattingHome,string LastPlay,PlayEvent? LastEvent,RosterStatistics? Statistics=null);
 
 // Small deterministic game-only generator with explicitly persisted state.
 internal sealed class MatchRandom(uint seed)

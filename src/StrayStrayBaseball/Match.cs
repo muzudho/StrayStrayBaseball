@@ -14,6 +14,22 @@ public sealed class Match(int seed, Fixture? fixture = null)
     public Fixture Fixture { get; } = fixture ?? SeriesSchedule.At(0);
     private readonly MatchRandom random = new(unchecked((uint)seed));
     private int homeBatter,awayBatter,playNumber;
+    private readonly PlayerStats[] homeStats=Enumerable.Range(0,9).Select(_=>new PlayerStats()).ToArray();
+    private readonly PlayerStats[] awayStats=Enumerable.Range(0,9).Select(_=>new PlayerStats()).ToArray();
+    private int statsSince,baselineHome,baselineAway;
+    public bool PartialStatistics=>statsSince>0;
+    public PlayerStats Statistics(bool home,int slot)=>(home?homeStats:awayStats)[slot];
+    public PlayerStats VisibleStatistics(bool home,int slot,PlayEvent? play,float age)
+    {
+        var value=Statistics(home,slot);
+        if(play is null || play.Number<=statsSince || play.BattingHome!=home ||
+            age>=Presentation.PlayMotion.ActionSeconds(play))return value;
+        var plate=play.Kind is not (PlayKind.Steal or PlayKind.CaughtStealing)&&play.BatterSlot==slot?1:0;
+        var hit=plate==1&&play.Kind is PlayKind.Single or PlayKind.Double or PlayKind.HomeRun?1:0;
+        var runs=play.Movements.Count(m=>m.Slot==slot&&m.To==4&&!m.Out);
+        var steal=play.Kind==PlayKind.Steal&&play.Movements.Any(m=>m.Slot==slot)?1:0;
+        return new(value.PlateAppearances-plate,value.Hits-hit,value.Runs-runs,value.Steals-steal);
+    }
     public int Inning { get; private set; } = 1;
     public bool Bottom { get; private set; }
     public int Outs { get; private set; }
@@ -34,7 +50,8 @@ public sealed class Match(int seed, Fixture? fixture = null)
 
     public MatchState Capture()=>new(random.State,1,Inning,Bottom,Outs,HomeScore,AwayScore,
         (int[])HomeInnings.Clone(),(int[])AwayInnings.Clone(),(int[])BaseRunners.Clone(),
-        homeBatter,awayBatter,playNumber,Finished,FavorRookie,LastBattingHome,LastPlay,LastEvent);
+        homeBatter,awayBatter,playNumber,Finished,FavorRookie,LastBattingHome,LastPlay,LastEvent,
+        new(statsSince,baselineHome,baselineAway,(PlayerStats[])homeStats.Clone(),(PlayerStats[])awayStats.Clone()));
     public static Match Restore(MatchState state,Fixture fixture)
     {
         if(state.RandomVersion!=1 || state.RandomState==0 || state.Inning is <1 or >9 ||
@@ -70,6 +87,18 @@ public sealed class Match(int seed, Fixture? fixture = null)
                 throw new InvalidDataException("Invalid saved animation event.");
         }
         else if(state.PlayNumber!=0)throw new InvalidDataException("Missing saved play.");
+        if(state.Statistics is {} stats)
+        {
+            if(stats.Home?.Length!=9||stats.Away?.Length!=9||stats.SincePlayNumber<0||stats.SincePlayNumber>state.PlayNumber||
+                stats.BaselineHomeScore<0||stats.BaselineAwayScore<0||
+                stats.Home.Concat(stats.Away).Any(p=>p is null||p.PlateAppearances<0||p.Hits<0||p.Hits>p.PlateAppearances||p.Runs<0||p.Steals<0)||
+                stats.Home.Sum(p=>(long)p.Runs)+stats.BaselineHomeScore!=state.HomeScore||
+                stats.Away.Sum(p=>(long)p.Runs)+stats.BaselineAwayScore!=state.AwayScore)
+                throw new InvalidDataException("Invalid player statistics.");
+            stats.Home.CopyTo(result.homeStats,0);stats.Away.CopyTo(result.awayStats,0);
+            result.statsSince=stats.SincePlayNumber;result.baselineHome=stats.BaselineHomeScore;result.baselineAway=stats.BaselineAwayScore;
+        }
+        else {result.statsSince=state.PlayNumber;result.baselineHome=state.HomeScore;result.baselineAway=state.AwayScore;}
         return result;
     }
     public void Advance()
@@ -139,6 +168,16 @@ public sealed class Match(int seed, Fixture? fixture = null)
             }
             if(battingHome)homeBatter=(homeBatter+1)%9;else awayBatter=(awayBatter+1)%9;
         }
+        var lines=battingHome?homeStats:awayStats;
+        if(kind is not (PlayKind.Steal or PlayKind.CaughtStealing))
+        {
+            var line=lines[batter];
+            lines[batter]=line with{PlateAppearances=line.PlateAppearances+1,
+                Hits=line.Hits+(kind is PlayKind.Single or PlayKind.Double or PlayKind.HomeRun?1:0)};
+        }
+        foreach(var movement in movements)
+            if(movement.To==4&&!movement.Out){var line=lines[movement.Slot];lines[movement.Slot]=line with{Runs=line.Runs+1};}
+        if(kind==PlayKind.Steal){var slot=movements[0].Slot;var line=lines[slot];lines[slot]=line with{Steals=line.Steals+1};}
         if(battingHome){HomeScore+=runs;HomeInnings[inning-1]+=runs;}
         else{AwayScore+=runs;AwayInnings[inning-1]+=runs;}
         for(var i=0;i<3;i++)Bases[i]=BaseRunners[i]>=0;

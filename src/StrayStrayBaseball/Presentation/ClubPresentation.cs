@@ -41,7 +41,7 @@ public sealed class ClubPresentation : IDisposable
         text.Draw(ui[fixture.Home.NameKey],new Rectangle(527,10,365,22),paper,14);
         text.Draw(ui["boardAway"],new Rectangle(66,35,65,18),paper,10);
         text.Draw(ui["boardHome"],new Rectangle(527,35,65,18),paper,10);
-        text.Draw(ui.Format("seriesStatus",Fixture.LeagueClass,Fixture.LeagueClasses,fixture.SeriesNumber,fixture.GameInSeries),
+        text.Draw(ui.Format("seriesStatus",Fixture.LeagueClass,Fixture.LeagueClasses,fixture.SeriesNumber,fixture.GameInSeries,ui[LeagueIdentity.NameKey]),
             new Rectangle(136,35,370,19),paper,11);
         text.Draw(ui[fixture.Home.GroundKey],new Rectangle(596,35,294,19),fixture.Home.Accent,11);
     }
