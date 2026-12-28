@@ -38,17 +38,18 @@ public sealed class StoryPanel : IDisposable
         intro.Step == IntroStep.Lilifa ? "introLilifaName" : "introUmpireName",
         intro.Step == IntroStep.Lilifa ? "introCheer" : "introPlayBall", "introNext", intro.Age / MatchIntro.Duration);
 
-    public void DrawMatch(SpriteBatch batch, Match match, bool paused, bool television, float broadcastSeconds)
+    public void DrawMatch(SpriteBatch batch, Match match, bool paused, bool television, float broadcastSeconds, bool returning = false, bool playPending = false)
     {
         var line = television ? broadcastSeconds >= HomeRunFlight.LandingTime ? "storyHomer" : "storyFly"
             : match.Finished ? "storyFinished" : paused ? "storyPaused" : match.LastPlay switch
             {
                 "OUT" => "storyOut", "SINGLE" => "storySingle", "DOUBLE" => "storyDouble",
-                "HOME RUN" => "storyHomer", _ => "introCheer"
+                "HOME RUN" => "storyHomer", "STEAL" => "storySteal", "CAUGHT STEALING" => "storyCaught", _ => "introCheer"
             };
         if (!match.Finished && !paused && match.LastBattingHome != match.Fixture.MoonAtHome)
-            line = match.LastPlay == "OUT" ? "storyDefenseOut" : match.LastPlay == "PLAY BALL" ? "introCheer" : "storyOpponentHit";
-        var hint = television ? "tvControls" : match.Finished ? "finished" : paused ? "paused" : "controls";
+            line = (match.LastPlay is "OUT" or "CAUGHT STEALING") ? "storyDefenseOut" : match.LastPlay == "PLAY BALL" ? "introCheer" : "storyOpponentHit";
+        if(playPending && !paused && !television) line = "storyWatching";
+        var hint = returning ? "returningHint" : television ? "tvControls" : match.Finished ? "finished" : paused ? "paused" : "controls";
         DrawContent(batch, lilifa, "introLilifaName", line, hint,
             television ? broadcastSeconds / HomeRunFlight.Duration : null,
             match.FavorRookie && !television ? "rookie" : null);

@@ -8,7 +8,7 @@ internal static class Dugouts
     public const float NearZ = 3, FarZ = -17;
     public static Vector3 Gate(bool home) => new(home ? 26 : -26, 0, 6);
     public static Vector3 StairBottom(bool home) => new(home ? 26 : -26, FloorY, -.5f);
-    public static Vector3 Bench(bool home,int slot) => new(home ? 28.5f : -28.5f, FloorY+.48f, -14.8f+slot*1.65f);
+    public static Vector3 Bench(bool home,int slot) => new(home ? 28.5f : -28.5f, FloorY, -14.8f+slot*1.65f);
     public static bool Contains(float x,float z) => MathF.Abs(x)>22 && MathF.Abs(x)<30 && z>FarZ && z<NearZ;
 
     // Clip away the actual terrain, rather than covering a flat ground plane with a dark box.

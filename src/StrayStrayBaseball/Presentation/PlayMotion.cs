@@ -1,0 +1,243 @@
+using Microsoft.Xna.Framework;
+
+namespace StrayStrayBaseball.Presentation;
+
+internal readonly record struct PlayerPose(float Gait=0,float Speed=0,float Throw=0,float Swing=0,
+    float Catch=0,float Sit=0,bool Batting=false);
+internal sealed record ActorFrame(Club Club,bool Home,int Slot,Vector3 Position,float Facing,PlayerPose Pose,bool Glove);
+internal sealed record MotionFrame(IReadOnlyList<ActorFrame> Actors,Vector3 Ball,Vector3 BatPosition,float BatFacing,float Swing);
+
+internal static class PlayMotion
+{
+    public const float PitchSeconds=1.25f, ExchangeSeconds=9;
+    public static readonly Vector3 BatterBox=new(-1.1f,0,.1f);
+    public static readonly Vector3[] Bases=[new(0,0,0),new(19.4f,0,-19.4f),new(0,0,-38.8f),new(-19.4f,0,-19.4f),new(0,0,0)];
+    public static readonly Vector3[] Fielders=[new(0,0,-18.4f),new(18,0,-23),new(-18,0,-23),new(10,0,-34),
+        new(-10,0,-34),new(34,0,-70),new(0,0,-85),new(-34,0,-70),new(0,0,1.8f)];
+    public static float ActionSeconds(PlayEvent p)=>p.Kind switch
+    {
+        PlayKind.Single=>5.2f,PlayKind.Double=>7,PlayKind.HomeRun=>10,
+        PlayKind.FlyOut=>5.8f,PlayKind.Strikeout=>2.0f,_=>4.8f
+    };
+    public static float Duration(PlayEvent p)=>ActionSeconds(p)+(p.HalfEnded?ExchangeSeconds:p.Kind==PlayKind.Steal?1.2f:4);
+    public static bool IsExchange(PlayEvent? p,float age)=>p is {HalfEnded:true} && age>=ActionSeconds(p);
+    public static int Fielder(PlayEvent p)=>p.Kind==PlayKind.GroundOut?(p.Number%2==0?3:4)
+        :p.Kind==PlayKind.FlyOut?5+p.Number%3:p.Number%2==0?5:7;
+    public static Vector3 FieldTarget(PlayEvent p)
+    {
+        var side=p.Number%2==0?1:-1;
+        return p.Kind switch
+        {
+            PlayKind.GroundOut=>new(side*12,0,-27),
+            PlayKind.FlyOut=>Fielders[Fielder(p)]+new Vector3(side*7,0,9),
+            PlayKind.Double=>new(side*46,0,-84),
+            _=>new(side*28,0,-59)
+        };
+    }
+    public static Vector3 Along(IReadOnlyList<Vector3> points,float progress)
+    {
+        if(points.Count==0)throw new ArgumentException("A path needs points.");
+        if(points.Count==1)return points[0];
+        var length=0f;for(var i=1;i<points.Count;i++)length+=Vector3.Distance(points[i-1],points[i]);
+        var distance=Math.Clamp(progress,0,1)*length;
+        for(var i=1;i<points.Count;i++)
+        {
+            var segment=Vector3.Distance(points[i-1],points[i]);
+            if(distance<=segment)return Vector3.Lerp(points[i-1],points[i],segment<.0001f?1:distance/segment);
+            distance-=segment;
+        }
+        return points[^1];
+    }
+    public static Vector3 RunnerPosition(RunnerMove move,float progress)
+    {
+        List<Vector3> route=[move.From==0?BatterBox:Bases[move.From]];
+        for(var b=move.From+1;b<=move.To;b++)route.Add(Bases[b]);
+        return Along(route,progress);
+    }
+    private static float Facing(Vector3 direction,float fallback=0)=>
+        direction.X*direction.X+direction.Z*direction.Z<.00001f?fallback:MathF.Atan2(direction.X,direction.Z);
+    private static Vector3 Approach(bool home)=>new(home?19:-19,0,7);
+    public static IReadOnlyList<Vector3> ReturnPath(Vector3 start,bool home,int slot)
+    {
+        var bench=Dugouts.Bench(home,slot);var sign=home?1:-1;
+        return [start,new(sign*19,0,Math.Min(-20,start.Z)),Approach(home),Dugouts.Gate(home),
+            new(sign*26,-.2f,3),Dugouts.StairBottom(home),new(sign*26,Dugouts.FloorY,bench.Z),bench];
+    }
+    public static IReadOnlyList<Vector3> ExitPath(bool home,int slot,Vector3 destination)
+    {
+        var bench=Dugouts.Bench(home,slot);var sign=home?1:-1;
+        List<Vector3> path=[bench,new(sign*26,Dugouts.FloorY,bench.Z),Dugouts.StairBottom(home),
+            new(sign*26,-.2f,3),Dugouts.Gate(home),Approach(home)];
+        if(destination.Z<-17)path.Add(new(sign*19,0,-20));
+        path.Add(destination);return path;
+    }
+    private static ActorFrame Travel(Club club,bool home,int slot,IReadOnlyList<Vector3> path,float progress,float age,bool glove,
+        float sitAtStart=0,float sitAtEnd=0)
+    {
+        var p=Math.Clamp(progress,0,1);var position=Along(path,p);
+        var tangent=Along(path,Math.Min(1,p+.002f))-Along(path,Math.Max(0,p-.002f));
+        var sit=p<=0?sitAtStart:p>=1?sitAtEnd:sitAtStart*Math.Clamp(1-p*12,0,1)+sitAtEnd*Math.Clamp((p-.92f)/.08f,0,1);
+        var settled=sitAtEnd>0 ? (home?-MathF.PI/2:MathF.PI/2) : 0;
+        var facing=Facing(tangent,settled);
+        facing+=MathHelper.WrapAngle(settled-facing)*Math.Clamp((p-.9f)/.1f,0,1);
+        return new(club,home,slot,position,facing,
+            new(age*12+slot,.001f<p&&p<.999f&&tangent.LengthSquared()>.00000001f?1:0,Sit:sit),glove);
+    }
+    private static ActorFrame Bench(Club club,bool home,int slot)=>new(club,home,slot,Dugouts.Bench(home,slot),
+        home?-MathF.PI/2:MathF.PI/2,new(Sit:1),false);
+
+    public static MotionFrame Sample(Match match,PlayEvent? play,float age)
+    {
+        var fixture=match.Fixture;
+        if(match.Finished && play is null)
+        {
+            var resting=new List<ActorFrame>();
+            foreach(var club in new[]{fixture.Away,fixture.Home})
+                for(var i=0;i<9;i++)resting.Add(Bench(club,club.Id==fixture.Home.Id,i));
+            return new(resting,new(0,-2,0),BatterBox,0,0);
+        }
+        var battingHome=play?.BattingHome??match.Bottom;
+        var offense=battingHome?fixture.Home:fixture.Away;var defense=battingHome?fixture.Away:fixture.Home;
+        var batter=play?.BatterSlot??match.BatterSlot;
+        var before=play?.BeforeRunners??Enumerable.Range(0,3).Select(i=>
+            match.Bases[i]?(match.BaseRunners[i]>=0?match.BaseRunners[i]:(batter+6+i)%9):-1).ToArray();
+        var action=play is null?0:ActionSeconds(play);
+        var tail=play is null?0:Math.Clamp((age-action)/Math.Max(.01f,Duration(play)-action),0,1);
+        var changing=play is {HalfEnded:true} && age>=action;
+        List<ActorFrame> actors=[];
+        var fielder=play is null?-1:Fielder(play);
+        var pickup=play?.Kind==PlayKind.GroundOut?1.65f:play?.Kind==PlayKind.Double?3.1f:play?.Kind==PlayKind.FlyOut?3.0f:2.45f;
+        var fieldPlay=play is not null && play.Kind is PlayKind.GroundOut or PlayKind.FlyOut or PlayKind.Single or PlayKind.Double;
+        var target=play is null?Vector3.Zero:FieldTarget(play);
+        var stealing=play?.Kind is PlayKind.Steal or PlayKind.CaughtStealing;
+        for(var slot=0;slot<9;slot++)
+        {
+            var home=defense.Id==fixture.Home.Id;
+            var start=Fielders[slot];var end=start;
+            var catchPose=0f;var throwPose=0f;
+            if(play is null && slot==0)throwPose=Math.Clamp(age/(PitchSeconds*.85f),0,1);
+            if(fieldPlay)
+            {
+                if(slot==fielder)
+                {
+                    end=target;
+                    catchPose=Math.Clamp(1-MathF.Abs(age-pickup)/.75f,0,1);
+                    throwPose=age>=pickup?Math.Clamp((age-pickup)/1.0f,0,1):0;
+                }
+                else if(slot==1 && play!.Kind==PlayKind.GroundOut)
+                {
+                    end=Bases[1];catchPose=Math.Clamp(1-MathF.Abs(age-3.45f)/.8f,0,1);
+                }
+                else if(slot!=8 && slot!=0)end=start+(target-start)*.075f;
+            }
+            if(fieldPlay && play!.Kind!=PlayKind.GroundOut && slot==(play.Kind==PlayKind.Double?3:0))
+                catchPose=Math.Clamp(1-MathF.Abs(age-(pickup+2.1f))/.7f,0,1);
+            if(stealing)
+            {
+                var stolenBase=play!.Movements[0].To;
+                var release=play.Kind==PlayKind.Steal?3.15f:1.2f;
+                if(slot==8)throwPose=Math.Clamp((age-(release-.45f))/.9f,0,1);
+                if(slot==(stolenBase==2?3:2))
+                {
+                    end=Bases[stolenBase];
+                    catchPose=Math.Max(Math.Clamp(1-MathF.Abs(age-(release+1.3f))/.65f,0,1),
+                        play.Kind==PlayKind.CaughtStealing?Math.Clamp(1-MathF.Abs(age-4.38f)/.5f,0,1):0);
+                }
+            }
+            if(play?.Kind==PlayKind.Strikeout && slot==8)catchPose=Math.Clamp(1-age/.6f,0,1);
+            var progress=play is null?0:Math.Clamp(age/Math.Max(.1f,pickup-.05f),0,1);
+            var position=Vector3.Lerp(start,end,progress);
+            var facing=slot==8?MathF.PI:0f;
+            if(progress>0&&progress<1)facing=Facing(end-start,facing);
+            else if(slot==fielder&&fieldPlay)facing=Facing((play!.Kind==PlayKind.GroundOut?Bases[1]:Fielders[0])-position);
+            var pose=new PlayerPose(age*12+slot,progress>0&&progress<1&&Vector3.DistanceSquared(start,end)>.001f?1:0,throwPose,Catch:catchPose);
+            if(changing)
+            {
+                if(!play!.GameEnded&&slot==match.BatterSlot)
+                {
+                    var path=ReturnPath(position,home,slot).ToList();
+                    path.AddRange(ExitPath(home,slot,BatterBox).Skip(1));
+                    actors.Add(Travel(defense,home,slot,path,tail,age,false,sitAtEnd:0));
+                }
+                else actors.Add(Travel(defense,home,slot,ReturnPath(position,home,slot),tail,age,false,sitAtEnd:1));
+            }
+            else if(tail>0 && (fieldPlay || stealing))
+                actors.Add(Travel(defense,home,slot,[end,start],tail,age,true));
+            else actors.Add(new(defense,home,slot,position,facing,pose,true));
+        }
+        for(var slot=0;slot<9;slot++)
+        {
+            var home=offense.Id==fixture.Home.Id;
+            var baseIndex=Array.IndexOf(before,slot);
+            var onField=baseIndex>=0||slot==batter;
+            var start=baseIndex>=0?Bases[baseIndex+1]:BatterBox;
+            var movement=play?.Movements.FirstOrDefault(m=>m.Slot==slot);
+            ActorFrame actor=onField?new(offense,home,slot,start,0,new(Batting:slot==batter),false):Bench(offense,home,slot);
+            if(movement is not null)
+            {
+                var progress=Math.Clamp((age-.18f)/Math.Max(.1f,action-.6f),0,1);
+                var position=RunnerPosition(movement,progress);
+                var direction=RunnerPosition(movement,Math.Min(1,progress+.003f))-RunnerPosition(movement,Math.Max(0,progress-.003f));
+                actor=new(offense,home,slot,position,Facing(direction),
+                    new(age*13+slot,progress>0&&progress<1&&movement.To>movement.From?1:0,
+                        Batting:movement.From==0&&age<.28f,Swing:Math.Clamp(age/.35f,0,1)),false);
+            }
+            if(changing)
+            {
+                if(play!.GameEnded)
+                    actor=onField?Travel(offense,home,slot,ReturnPath(actor.Position,home,slot),tail,age,false,sitAtEnd:1):actor;
+                else
+                {
+                    var destination=Fielders[slot];
+                    var path=onField
+                        ? new List<Vector3>{actor.Position,new(home?19:-19,0,Math.Min(-20,actor.Position.Z)),Approach(home),new(home?19:-19,0,-20),destination}
+                        : ExitPath(home,slot,destination);
+                    actor=Travel(offense,home,slot,path,tail,age,true,sitAtStart:onField?0:1);
+                }
+            }
+            else if(tail>0 && play is not null)
+            {
+                var nextBatter=(batter+1)%9;
+                var plateAppearance=play.Kind is not (PlayKind.Steal or PlayKind.CaughtStealing);
+                if(slot==nextBatter && plateAppearance)
+                    actor=Travel(offense,home,slot,ExitPath(home,slot,BatterBox),tail,age,false,sitAtStart:1);
+                else if(movement is {Out:true} or {To:4})
+                    actor=Travel(offense,home,slot,ReturnPath(RunnerPosition(movement,1),home,slot),tail,age,false,sitAtEnd:1);
+            }
+            if(play is null&&slot==batter)
+                actor=actor with{Pose=new(Swing:Math.Clamp((age-.98f)/.27f,0,1),Batting:true)};
+            actors.Add(actor);
+        }
+        var ball=play is null
+            ? Vector3.Lerp(new(0,1.65f,-18.4f),new(0,1.05f,0),Math.Clamp((age-.58f)/.65f,0,1))
+            : Ball(play,age,pickup);
+        var batting=actors.First(a=>a.Club.Id==offense.Id&&a.Slot==batter);
+        var swing=play is null?Math.Clamp((age-.98f)/.27f,0,1):Math.Clamp(age/.35f,0,1);
+        return new(actors,ball,batting.Position,batting.Facing,swing);
+    }
+    private static Vector3 Ball(PlayEvent play,float age,float pickup)
+    {
+        if(play.Kind==PlayKind.HomeRun)return HomeRunFlight.BallAt(Math.Min(HomeRunFlight.Duration,age+1.2f));
+        if(play.Kind is PlayKind.Steal or PlayKind.CaughtStealing)
+        {
+            var move=play.Movements[0];
+            var release=play.Kind==PlayKind.Steal?3.15f:1.2f;
+            if(age<release)return new(0,1.2f,1.5f);
+            var t=Math.Clamp((age-release)/1.3f,0,1);
+            return Vector3.Lerp(new(0,1.2f,1.5f),Bases[move.To]+Vector3.Up*1.1f,t)+Vector3.Up*MathF.Sin(t*MathF.PI)*1.0f;
+        }
+        if(play.Kind==PlayKind.Strikeout)return new(0,1.2f,1.5f);
+        var target=FieldTarget(play)+Vector3.Up*(play.Kind==PlayKind.FlyOut?1.4f:.2f);
+        if(age<pickup)
+        {
+            var t=Math.Clamp(age/pickup,0,1);
+            var height=play.Kind==PlayKind.FlyOut?18:play.Kind==PlayKind.GroundOut ? .55f:play.Kind==PlayKind.Double?9:5;
+            return Vector3.Lerp(new(0,1.05f,0),target,t)+Vector3.Up*MathF.Sin(t*MathF.PI)*height;
+        }
+        if(age<pickup+.3f)return target+Vector3.Up*Math.Clamp((age-pickup)/.3f,0,1);
+        var destination=play.Kind==PlayKind.GroundOut?Bases[1]:play.Kind==PlayKind.Double
+            ?Fielders[3]+(FieldTarget(play)-Fielders[3])*.075f:Fielders[0];
+        var flight=Math.Clamp((age-pickup-.3f)/(play.Kind==PlayKind.GroundOut?1.5f:1.8f),0,1);
+        return Vector3.Lerp(target+Vector3.Up, destination+Vector3.Up*1.2f,flight)+Vector3.Up*MathF.Sin(flight*MathF.PI)*1.1f;
+    }
+}

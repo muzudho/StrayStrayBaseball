@@ -13,6 +13,15 @@ public sealed class BaseballScene : IDisposable
     private Fixture fixture = SeriesSchedule.At(0);
     public bool UniformCamera { get; set; }
     public bool DugoutCamera { get; set; }
+    public bool ActionCamera { get; set; }
+    public bool AwayDugout { get; private set; }
+    public void SetDugoutView(bool home) { DugoutCamera=true; AwayDugout=!home; }
+    public void CycleDugoutCamera()
+    {
+        if(!DugoutCamera) SetDugoutView(true);
+        else if(!AwayDugout) SetDugoutView(false);
+        else { DugoutCamera=false; AwayDugout=false; }
+    }
     private int stadiumClub;
     public void SetFixture(Fixture value)
     {
@@ -69,12 +78,10 @@ public sealed class BaseballScene : IDisposable
         ? (new(0, 4.5f, -55), new(0, 1.2f, 0), 28)
         : (new(52, 26, 65), new(0, 12, -65), 52);
 
-    public void DrawMatch(Match match, float cycle, bool centerCamera, bool panoramic = false)
+    public void DrawMatch(Match match, float cycle, bool centerCamera, bool panoramic = false, PlayEvent? play = null)
     {
         SetFixture(match.Fixture);
-        var phase = Math.Clamp(cycle / 1.8f, 0, 1);
-        var ball = Vector3.Lerp(new(0, 1.8f, -18.4f), new(0, 1.1f, 0), Math.Min(1, phase / .7f));
-        var swing = Math.Clamp((phase - .65f) / .2f, 0, 1);
+        var frame = PlayMotion.Sample(match, play, cycle);
         var camera = MatchCamera(centerCamera);
         if (panoramic && !centerCamera) camera.Fov = 36;
         if (!centerCamera && VenueView != 0)
@@ -85,15 +92,44 @@ public sealed class BaseballScene : IDisposable
                 3 => (new(40, 12, 57), new(84, 5, 18), 42),
                 _ => (new(12, 23, -146), new(160, 70, -620), 42)
             };
+        if (ActionCamera && !centerCamera && VenueView == 0 && !PlayMotion.IsExchange(play, cycle))
+        {
+            var target = play is null ? new Vector3(0,1,-8) : frame.Ball * .6f + new Vector3(0,1,-12) * .4f;
+            target.Y = Math.Clamp(target.Y,1,7);
+            if(play is not null && (play.Kind is PlayKind.Single or PlayKind.Double or PlayKind.Steal or PlayKind.CaughtStealing || cycle>=PlayMotion.ActionSeconds(play)))
+            {
+                var offenseId=(play.BattingHome?match.Fixture.Home:match.Fixture.Away).Id;
+                var slot=play.Kind is PlayKind.Steal or PlayKind.CaughtStealing ? play.Movements[0].Slot : play.BatterSlot;
+                target=frame.Actors.First(a=>a.Club.Id==offenseId&&a.Slot==slot).Position+Vector3.Up;
+                camera=(target+new Vector3(15,9,21),target,48);
+            }
+            else if(play?.Kind==PlayKind.GroundOut && cycle>1.8f)
+            {
+                target=PlayMotion.Bases[1]+Vector3.Up;
+                camera=(target+new Vector3(19,12,25),target,48);
+            }
+            else camera = (target + new Vector3(22,14,31), target, 48);
+        }
         if (UniformCamera) camera = (new(-4.2f, 2.7f, 5.8f), new(-.35f, 1.0f, .7f), 38);
-        if (DugoutCamera) camera = (new(13, 7, 14), new(26, -.35f, -7), 43);
-        DrawWorld(camera, ball, swing, match);
+        if (DugoutCamera)
+        {
+            var side=AwayDugout?-1:1;
+            camera = (new(side*14, 2.7f, 10), new(side*26, -.6f, -7), 30);
+        }
+        DrawWorld(camera, frame.Ball, frame.Swing, frame, play is null || cycle < .5f, !PlayMotion.IsExchange(play, cycle) && (!match.Finished || play is not null));
     }
 
-    public void DrawHomeRun() => DrawWorld(HomeRunFlight.CameraAt(Seconds), HomeRunFlight.BallAt(Seconds),
-        MathHelper.Clamp((Seconds - 1.05f) / .35f, 0, 1), null);
+    public void DrawHomeRun(Match? match = null)
+    {
+        match ??= new Match(7, fixture);
+        var play = match.LastEvent?.Kind == PlayKind.HomeRun ? match.LastEvent : null;
+        var frame = PlayMotion.Sample(match, play, Math.Max(0, Seconds - 1.2f));
+        DrawWorld(HomeRunFlight.CameraAt(Seconds), HomeRunFlight.BallAt(Seconds),
+            MathHelper.Clamp((Seconds - 1.05f) / .35f, 0, 1), frame, Seconds < 1.65f, true);
+    }
 
-    private void DrawWorld((Vector3 Position, Vector3 Target, float Fov) camera, Vector3 ball, float swing, Match? match)
+    private void DrawWorld((Vector3 Position, Vector3 Target, float Fov) camera, Vector3 ball, float swing,
+        MotionFrame frame, bool showBat, bool showBall)
     {
         device.Clear(DuskPalette.Horizon);
         device.BlendState = BlendState.Opaque;
@@ -107,29 +143,15 @@ public sealed class BaseballScene : IDisposable
         device.DepthStencilState = DepthStencilState.Default;
         effect.FogEnabled = true;
         Render(stadium, Matrix.Identity);
-        var active = match?.Fixture ?? fixture;
-        var bottom = match?.Bottom ?? false;
-        var offense = bottom ? active.Home : active.Away;
-        var defense = bottom ? active.Away : active.Home;
-        var slot = match is null ? 0 : (match.Inning * 3 + match.Outs) % 9;
-        Vector3[] fielders = [new(0,0,-18.4f),new(18,0,-23),new(-18,0,-23),new(10,0,-34),
-            new(-10,0,-34),new(34,0,-70),new(0,0,-85),new(-34,0,-70),new(0,0,1.8f)];
-        for (var i=0;i<fielders.Length;i++)
-            players.Draw(defense,defense.Id==active.Home.Id,i+1,Clubs.Player(defense,i),fielders[i],
-                i==8 ? MathF.PI : 0,effect.View,effect.Projection,true);
-        players.Draw(offense,offense.Id==active.Home.Id,slot+1,Clubs.Player(offense,slot),
-            new(-1.1f,0,.1f),.35f,effect.View,effect.Projection,false);
-        if (match is not null)
-        {
-            Vector3[] bases = [new(19.4f,0,-19.4f),new(0,0,-38.8f),new(-19.4f,0,-19.4f)];
-            for(var i=0;i<3;i++) if(match.Bases[i])
-                players.Draw(offense,offense.Id==active.Home.Id,(slot+i+1)%9+1,Clubs.Player(offense,slot+i+1),
-                    bases[i],0,effect.View,effect.Projection,false);
-        }
-        Render(bat, Matrix.CreateRotationZ(MathHelper.Lerp(-.25f, 1.7f, swing)) *
-            Matrix.CreateRotationY(MathHelper.Lerp(-.8f, 1.2f, swing)) * Matrix.CreateTranslation(-.6f, 1.1f, .1f));
+        foreach(var actor in frame.Actors)
+            players.Draw(actor.Club,actor.Home,actor.Slot+1,Clubs.Player(actor.Club,actor.Slot),
+                actor.Position,actor.Facing,effect.View,effect.Projection,actor.Glove,actor.Pose);
+        if(showBat)
+            Render(bat, Matrix.CreateRotationZ(MathHelper.Lerp(-.25f, 1.7f, swing)) *
+                Matrix.CreateRotationY(MathHelper.Lerp(-.8f, 1.2f, swing) + frame.BatFacing) *
+                Matrix.CreateTranslation(frame.BatPosition + new Vector3(.5f,1.1f,0)));
         // Enlarged slightly to keep the ball readable at 960x540.
-        Render(sphere, Matrix.CreateScale(.38f) * Matrix.CreateTranslation(ball));
+        if(showBall) Render(sphere, Matrix.CreateScale(.38f) * Matrix.CreateTranslation(ball));
     }
 
     private void Render(VertexBuffer mesh, Matrix world)

@@ -4,7 +4,7 @@
   "score": "ビジター {0} － ホーム {1}    {2}回{3}    {4}アウト",
   "bottom": "裏",
   "top": "表",
-  "controls": "Space：停止  Tab：早送り  C：投球  U：選手  D：ベンチ  V：周辺  R：若手  H：中継",
+  "controls": "Space：停止  Tab：早送り  A：追尾  C：投球  U：選手  D：ベンチ  V：周辺",
   "finished": "試合終了  Enter：次の試合へ",
   "paused": "一時停止中",
   "auto": "おまかせで試合進行中",
@@ -86,5 +86,17 @@
   "deliveryViewTown": "湾岸のコンテナと街",
   "storyDefenseOut": "よし、ひとつ抑えましたわ！",
   "storyOpponentHit": "切り替えて、次を抑えましょう！",
-  "viewDugout": "掘り下げたダグアウト"
+  "viewDugout": "掘り下げたダグアウト",
+  "STEAL": "盗塁成功！",
+  "CAUGHT STEALING": "盗塁失敗、タッチアウト！",
+  "storySteal": "いいスタートですわ！",
+  "storyCaught": "惜しいですわ。次の機会に！",
+  "viewExchange": "３アウト、攻守交代中",
+  "viewAction": "プレー追尾カメラ",
+  "returningHint": "選手がベンチへ戻っています",
+  "playPending": "プレー進行中",
+  "viewReturn": "試合終了、ベンチへ戻ります",
+  "viewHomeBench": "ホーム側ダグアウト",
+  "viewAwayBench": "ビジター側ダグアウト",
+  "storyWatching": "さあ、どうなりますかしら！"
 }
