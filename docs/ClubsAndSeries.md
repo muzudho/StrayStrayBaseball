@@ -67,3 +67,7 @@ dotnet run --project src/StrayStrayBaseball -c Release -- --club-test
 
 dotnet run --project src/StrayStrayBaseball -c Release -- --club-tour-test --capture artifacts/clubs
 は6節それぞれの全景と選手カメラを12枚描画して終了する。
+
+## 生身で戦う選手への発展
+
+強い選手ほどバランスドスーツを脱ぎ、自分の身体で戦うという利用者指定を記録。現在の低ランク混成チームの仮モデルは補助を使う側。着脱の操作、成長による補助低減、装備の数値効果は今後の実装となる。
