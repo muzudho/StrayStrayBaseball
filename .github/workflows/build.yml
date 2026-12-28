@@ -83,5 +83,13 @@ jobs:
           $notes="検証済みの開発版です。チャンネルはゲームの保存後に更新し、続きから再開します。Setup.cmd でチャンネルを導入できます。"
           $body=Join-Path $env:RUNNER_TEMP 'release-notes.txt'
           Set-Content -LiteralPath $body -Value $notes -Encoding utf8
-          gh release create $tag "$root/StrayStrayBaseball-$tag-win-x64.zip" "$root/StrayStrayBaseball.Channel-$tag-win-x64.zip" "$root/StrayStrayBaseball-channel-protocol-v1.json" "$root/SHA256SUMS.txt" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "SSB $tag" --notes-file $body --prerelease
+          gh release create $tag "$root/StrayStrayBaseball-$tag-win-x64.zip" "$root/StrayStrayBaseball.Channel-$tag-win-x64.zip" "$root/StrayStrayBaseball-channel-protocol-v1.json" "$root/SHA256SUMS.txt" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "SSB $tag" --notes-file $body --prerelease --draft
+          if ($LASTEXITCODE -ne 0) { throw "Release upload failed." }
+          $metadata=gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$tag" | ConvertFrom-Json
+          foreach($file in Get-ChildItem -LiteralPath $root -Filter '*.zip') {
+            $asset=$metadata.assets | Where-Object { $_.name -eq $file.Name }
+            $expected="sha256:"+((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant())
+            if ($asset.size -ne $file.Length -or $asset.digest -ne $expected) { throw "Uploaded package verification failed." }
+          }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --prerelease
           if ($LASTEXITCODE -ne 0) { throw "Release publication failed." }
