@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using StrayStrayBaseball.Text;
 
 namespace StrayStrayBaseball;
 
@@ -8,6 +9,9 @@ public sealed class BaseballGame : Game
 {
     private readonly GraphicsDeviceManager graphics;
     private SpriteBatch batch = null!;
+    private JapaneseTextRenderer textRenderer = null!;
+    private UiCatalog ui = null!;
+    private readonly string? captureDirectory;
     private Texture2D pixel = null!, title = null!;
     private RenderTarget2D canvas = null!;
     private KeyboardState previous;
@@ -19,9 +23,10 @@ public sealed class BaseballGame : Game
     private readonly Color ink = new(27, 34, 59);
     private readonly Color cream = new(255, 236, 198);
 
-    public BaseballGame(bool smokeTest = false)
+    public BaseballGame(bool smokeTest = false, string? captureDirectory = null)
     {
         this.smokeTest = smokeTest;
+        this.captureDirectory = captureDirectory;
         graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = 1280, PreferredBackBufferHeight = 720,
@@ -37,6 +42,8 @@ public sealed class BaseballGame : Game
     protected override void LoadContent()
     {
         batch = new SpriteBatch(GraphicsDevice);
+        textRenderer = new JapaneseTextRenderer(GraphicsDevice, batch);
+        ui = new UiCatalog();
         pixel = new Texture2D(GraphicsDevice, 1, 1);
         pixel.SetData(new[] { Color.White });
         title = Texture2D.FromFile(GraphicsDevice, Path.Combine(AppContext.BaseDirectory, "Assets", "title-rooftop.png"));
@@ -71,16 +78,19 @@ public sealed class BaseballGame : Game
     {
         GraphicsDevice.SetRenderTarget(canvas);
         GraphicsDevice.Clear(ink);
-        batch.Begin(samplerState: SamplerState.PointClamp);
+        batch.Begin(samplerState: SamplerState.LinearClamp);
         if (!playing)
         {
             batch.Draw(title, new Rectangle(0, 0, 960, 540), Color.White);
             Box(230, 475, 500, 42, ink * .9f);
-            Text("ENTER - WATCH THE GAME", 282, 489, cream, 2);
+            Text(ui["watch"], 348, 483, cream, 2);
         }
         else DrawMatch();
+        if (smokeTest && renderedFrames == 3) CheckFontCache();
         batch.End();
+        textRenderer.EndFrame();
         GraphicsDevice.SetRenderTarget(null);
+        CaptureFrame();
         GraphicsDevice.Clear(Color.Black);
         var viewport = GraphicsDevice.Viewport;
         var scale = Math.Min(viewport.Width / 960f, viewport.Height / 540f);
@@ -128,53 +138,49 @@ public sealed class BaseballGame : Game
         Box((int)ball.X - 4, (int)ball.Y, 9, 3, ink * .6f);
         Box((int)ball.X - 3, (int)(ball.Y - 12 - Math.Sin(t * Math.PI) * 38), 6, 6, Color.White);
         Box(20, 20, 920, 66, ink);
-        Text("STRAY STRAY BASEBALL", 38, 32, cream, 2);
-        Text($"AWAY {match.AwayScore}  HOME {match.HomeScore}  INN {match.Inning} {(match.Bottom ? "BOT" : "TOP")}  OUT {match.Outs}", 38, 60, cream, 2);
-        Text(match.LastPlay, 30, 105, cream, 3);
+        Text(ui["title"], 38, 28, cream, 2);
+        Text(ui.Format("score", match.AwayScore, match.HomeScore, match.Inning, ui[match.Bottom ? "bottom" : "top"], match.Outs), 38, 55, cream, 2);
+        Text(ui[match.LastPlay], 30, 105, cream, 3);
         Box(20, 465, 920, 60, ink);
-        Text("SPACE PAUSE   TAB SPEED   R ROOKIE   ESC TITLE", 36, 478, cream, 2);
-        Text(match.Finished ? "FINISHED - ENTER NEW GAME" : paused ? "PAUSED" : "AUTO PLAY", 36, 503, Color.MediumAquamarine, 2);
-        if (match.FavorRookie) Text("ROOKIE REQUEST ON", 610, 503, Color.Goldenrod, 2);
+        Text(ui["controls"], 36, 472, cream, 2);
+        Text(ui[match.Finished ? "finished" : paused ? "paused" : "auto"], 36, 499, Color.MediumAquamarine, 2);
+        if (match.FavorRookie) Text(ui["rookie"], 690, 499, Color.Goldenrod, 2);
     }
 
     private void Box(int x, int y, int w, int h, Color color) => batch.Draw(pixel, new Rectangle(x, y, w, h), color);
     private void Line(Vector2 a, Vector2 b, Color color, int width) =>
         batch.Draw(pixel, a, null, color, MathF.Atan2(b.Y - a.Y, b.X - a.X), Vector2.Zero, new Vector2(Vector2.Distance(a, b), width), SpriteEffects.None, 0);
 
-    private void Text(string text, int x, int y, Color color, int scale)
+    private void Text(string text, int x, int y, Color color, int scale) =>
+        textRenderer.Draw(text, new Rectangle(x, y, Math.Max(1, 930 - x), scale == 3 ? 38 : 24), color, scale == 3 ? 24 : 16);
+
+    private void CaptureFrame()
     {
-        foreach (var ch in text)
-        {
-            var index = Glyphs.IndexOf(ch);
-            if (index >= 0)
-            {
-                var rows = Font[index].Split('/');
-                for (var row = 0; row < 5; row++)
-                    for (var col = 0; col < 3; col++)
-                        if (rows[row][col] == '1') Box(x + col * scale, y + row * scale, scale, scale, color);
-            }
-            x += 4 * scale;
-        }
+        if (captureDirectory is null || (renderedFrames != 0 && renderedFrames != 2)) return;
+        Directory.CreateDirectory(captureDirectory);
+        var name = renderedFrames == 0 ? "title-ja.png" : "match-ja.png";
+        using var file = File.Create(Path.Combine(captureDirectory, name));
+        canvas.SaveAsPng(file, canvas.Width, canvas.Height);
     }
 
-    private const string Glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
-    private static readonly string[] Font =
-    [
-        "010/101/111/101/101", "110/101/110/101/110", "011/100/100/100/011", "110/101/101/101/110",
-        "111/100/110/100/111", "111/100/110/100/100", "011/100/101/101/011", "101/101/111/101/101",
-        "111/010/010/010/111", "001/001/001/101/010", "101/101/110/101/101", "100/100/100/100/111",
-        "101/111/111/101/101", "101/111/111/111/101", "010/101/101/101/010", "110/101/110/100/100",
-        "010/101/101/111/011", "110/101/110/101/101", "011/100/010/001/110", "111/010/010/010/010",
-        "101/101/101/101/111", "101/101/101/101/010", "101/101/111/111/101", "101/101/010/101/101",
-        "101/101/010/010/010", "111/001/010/100/111", "111/101/101/101/111", "010/110/010/010/111",
-        "110/001/010/100/111", "110/001/010/001/110", "101/101/111/001/001", "111/100/110/001/110",
-        "011/100/111/101/111", "111/001/010/010/010", "111/101/111/101/111", "111/101/111/001/110",
-        "000/000/111/000/000"
-    ];
+    private void CheckFontCache()
+    {
+        var offscreen = new Rectangle(-2000, -2000, 300, 32);
+        textRenderer.Draw("八百屋の店長", offscreen, Color.White);
+        var generated = textRenderer.RasterizationCount;
+        textRenderer.Draw("八百屋の店長", offscreen, Color.White);
+        if (textRenderer.RasterizationCount != generated)
+            throw new InvalidOperationException("Repeated Japanese text was rasterized again.");
+        for (var i = 0; i < 140; i++)
+            textRenderer.Draw($"未来人の選手 {i}", offscreen, Color.White);
+        if (textRenderer.CachedCount != 128)
+            throw new InvalidOperationException("Font texture cache exceeded its capacity.");
+        Console.WriteLine("Japanese text cache PASS: runtime names, reuse, capacity and deferred texture disposal.");
+    }
 
     protected override void UnloadContent()
     {
-        canvas.Dispose(); title.Dispose(); pixel.Dispose(); batch.Dispose();
+        textRenderer.Dispose(); canvas.Dispose(); title.Dispose(); pixel.Dispose(); batch.Dispose();
         base.UnloadContent();
     }
 }

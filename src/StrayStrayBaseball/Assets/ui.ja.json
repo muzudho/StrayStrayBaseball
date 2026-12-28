@@ -1,0 +1,18 @@
+{
+  "watch": "Enter：試合を観戦する",
+  "title": "ストレイ・ストレイ・ベースボール",
+  "score": "ビジター {0} － ホーム {1}    {2}回{3}    {4}アウト",
+  "bottom": "裏",
+  "top": "表",
+  "controls": "Space：一時停止  Tab：早送り  R：若手起用  Esc：タイトル",
+  "finished": "試合終了  Enter：次の試合へ",
+  "paused": "一時停止中",
+  "auto": "おまかせで試合進行中",
+  "rookie": "若手起用を要望中",
+  "PLAY BALL": "プレイボール！",
+  "OUT": "アウト！",
+  "HOME RUN": "ホームラン！",
+  "DOUBLE": "二塁打！",
+  "SINGLE": "ヒット！",
+  "FULL TIME": "試合終了"
+}

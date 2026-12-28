@@ -9,5 +9,7 @@ if (args.Contains("--simulate"))
     Console.WriteLine($"Simulation OK: {match.AwayScore} - {match.HomeScore}; 9 innings completed.");
     return;
 }
-using var game = new BaseballGame(args.Contains("--smoke-test"));
+var captureIndex = Array.IndexOf(args, "--capture");
+var captureDirectory = captureIndex >= 0 && captureIndex + 1 < args.Length ? args[captureIndex + 1] : null;
+using var game = new BaseballGame(args.Contains("--smoke-test"), captureDirectory);
 game.Run();

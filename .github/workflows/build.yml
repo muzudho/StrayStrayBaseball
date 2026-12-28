@@ -5,8 +5,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: true
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Ensure Japanese supplemental fonts
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:WINDIR/Fonts/meiryo.ttc")) {
+            Add-WindowsCapability -Online -Name 'Language.Fonts.Jpan~~~und-JPAN~0.0.1.0' -ErrorAction Stop
+          }
       - run: dotnet build src/StrayStrayBaseball -c Release
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --simulate
+      - run: dotnet run --project tools/FontCheck -c Release --no-build -- --self-test
