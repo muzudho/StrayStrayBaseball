@@ -23,9 +23,10 @@ internal static class DuskBallpark
     }
     private static Vector3 Ground(float x, float z, float offset = 0) => new(x, GroundHeight(x, z) + offset, z);
 
-    public static void Build(WorldMesh mesh)
+    public static void Build(WorldMesh mesh, int venue = 0)
     {
-        Terrain(mesh);
+        Terrain(mesh, venue);
+        if (venue != 0) { RivalBallparks.Build(mesh, venue); return; }
         Road(mesh, new(-128, 0, 145), new(-128, 0, -155), 10);
         Road(mesh, new(-128, 0, -155), new(95, 0, -174), 8);
         Road(mesh, new(-124, 0, 12), new(-20, 0, 18), 4);
@@ -67,11 +68,16 @@ internal static class DuskBallpark
         for (var i = 0; i < 15; i++) House(mesh, Ground(-230 + i * 34, 270 + i % 3 * 45), 11, 10 + i % 4 * 3, i);
         FutureCity(mesh, Ground(265, -850));
     }
-    private static void Terrain(WorldMesh mesh)
+    private static void Terrain(WorldMesh mesh, int venue)
     {
         float[] rings = [0, 145, 175, 205, 245, 300, 365, 440, 540, 670, 830, 1050, 1400, TerrainRadius];
         const int segments = 96;
-        Vector3 Point(float radius, float angle) => Ground(MathF.Sin(angle) * radius, MathF.Cos(angle) * radius);
+        Vector3 Point(float radius, float angle)
+        {
+            var p = Ground(MathF.Sin(angle) * radius, MathF.Cos(angle) * radius);
+            if (venue == 3 && p.Z < -205) p.Y = -5; // seabed, below the visible water
+            return p;
+        }
         for (var ring = 1; ring < rings.Length; ring++) for (var i = 0; i < segments; i++)
         {
             var a = i * MathF.Tau / segments; var b = (i + 1) * MathF.Tau / segments;

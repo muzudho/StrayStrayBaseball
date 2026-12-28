@@ -46,6 +46,8 @@ public sealed class StoryPanel : IDisposable
                 "OUT" => "storyOut", "SINGLE" => "storySingle", "DOUBLE" => "storyDouble",
                 "HOME RUN" => "storyHomer", _ => "introCheer"
             };
+        if (!match.Finished && !paused && match.LastBattingHome != match.Fixture.MoonAtHome)
+            line = match.LastPlay == "OUT" ? "storyDefenseOut" : match.LastPlay == "PLAY BALL" ? "introCheer" : "storyOpponentHit";
         var hint = television ? "tvControls" : match.Finished ? "finished" : paused ? "paused" : "controls";
         DrawContent(batch, lilifa, "introLilifaName", line, hint,
             television ? broadcastSeconds / HomeRunFlight.Duration : null,

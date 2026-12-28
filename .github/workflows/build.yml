@@ -23,3 +23,5 @@ jobs:
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --layout-test
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --scoreboard-test
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --level-test
+
+      - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --club-test
