@@ -19,3 +19,5 @@ jobs:
       - run: dotnet build src/StrayStrayBaseball -c Release
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --simulate
       - run: dotnet run --project tools/FontCheck -c Release --no-build -- --self-test
+      - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --trajectory-test
+      - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --layout-test

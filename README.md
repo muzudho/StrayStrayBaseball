@@ -2,7 +2,7 @@
 
 突然集まった八百屋、未来人、配膳ロボットたちが野球する、観戦と口出しの趣味ゲーム。
 
-C# / .NET 10 / MonoGame DesktopGL。2Dスプライトで奥行きを表現します。現在の日本語描画実装はWindows向けです。
+C# / .NET 10 / MonoGame DesktopGL。野球の試合は3Dで描画し、タイトルと日本語UIは2Dで重ねます。現在の日本語描画実装はWindows向けです。
 
 ## 実行
 
@@ -10,13 +10,15 @@ C# / .NET 10 / MonoGame DesktopGL。2Dスプライトで奥行きを表現しま
 dotnet run --project src/StrayStrayBaseball
 ```
 
-- Enter: 試合観戦へ／試合終了後は新しい試合
+- Enter: 試合前の応援へ／台詞を次へ／試合終了後は新しい試合
+- H: 3Dホームラン中継デモ（タイトル・試合画面から）
+- C: 試合の視点切り替え（球場全景／センターカメラ）
 - Space: 一時停止
 - Tabを押している間: 4倍速
 - R: 若手起用の要望を切り替え
 - Esc: タイトルに戻る／タイトルで終了
 
-初期試作では図形の選手と簡易的な安打・アウトの抽選で9回まで自動進行します。
+初期試作では仮の3D選手と簡易的な安打・アウトの抽選で9回まで自動進行します。通常試合もホームラン中継も同じ3D球場を使います。
 四球、盗塁、走者の細かな判断、サヨナラ、延長、選手獲得、リーグとハンデは未実装です。
 Rは試作の確率設定を変更します。実際の選手交代は今後実装します。
 
@@ -29,10 +31,10 @@ dotnet run --project src/StrayStrayBaseball -- --simulate
 
 ## 描画方針
 
-- 960×540の内部解像度、初期ウィンドウ1280×720、縦横比を保って拡大。
+- フルHD（1920×1080）と同じ16:9をゲーム領域にする。内部描画960×540、初期ウィンドウ1280×720。自由にリサイズでき、ゲーム画面は中央に収め、余白は夜空で埋める。
 - 30fps、垂直同期、マルチサンプリングなし。低負荷を目標にしますが最低動作環境は未測定。
-- 地面の座標を斜めに投影し、足元のY座標順にスプライトを描きます。
-- ボールの地面位置と高さを分離し、影で高さを見せます。
+- 球場・ベース・選手・ボール・観客席は3D。透視投影と深度バッファで奥行きを表現します。
+- 通常試合は球場全景とセンターカメラ、ホームランは打撃・追尾・着弾の中継カメラを使います。
 - 基本美術は「未来につながる屋上」、UIの方向性は「街角ポスター」。
 - 生成イメージボードは `output/imagegen`。タイトルの文字入り画像は仮素材です。
 - 名前とロゴは仮決定。商標の使用可否は確定していません。
@@ -46,7 +48,7 @@ dotnet run --project src/StrayStrayBaseball -- --simulate
 
 WindowsのMeiryo（メイリオ）を使い、必要な文字列を実行時に透明画像へ変換して描きます。同じ文字列とサイズは最大128件のキャッシュを再利用します。選手名など、UIカタログに事前登録していない日本語も同じ描画経路を使えます。任意の言語・絵文字すべての表示を保証するものではありません。フォントファイルは同梱していません。
 
-通常のビルド前に `CheckJapaneseFont` を実行します。動的描画と共有するラスタライザーをコンパイルし、固定文言16件の文字収録、PNG生成と可視ピクセルを検査します。メイリオがない、文字が不足する、描画画像を生成できない場合は `SSBFONT001` でビルドを止めます。GPU表示は別の起動試験で確認します。
+通常のビルド前に `CheckJapaneseFont` を実行します。動的描画と共有するラスタライザーをコンパイルし、固定UI文言の文字収録、PNG生成と可視ピクセルを検査します。メイリオがない、文字が不足する、描画画像を生成できない場合は `SSBFONT001` でビルドを止めます。GPU表示は別の起動試験で確認します。
 
 メイリオがないWindowsでは「日本語補助フォント」を追加してください。[Microsoftの言語・フォント機能の説明](https://learn.microsoft.com/ja-jp/windows-hardware/manufacture/desktop/features-on-demand-language-fod)
 
@@ -58,3 +60,39 @@ dotnet run --project tools/FontCheck -c Release -- --self-test
 # 画面画像はGit管理外のartifacts/screenshotsへ保存
 dotnet run --project src/StrayStrayBaseball -c Release -- --smoke-test --capture artifacts/screenshots
 ```
+
+## 3Dホームラン中継の試作
+
+タイトル画面でHを押すと、投球・打撃から打球の追尾、右中間の観客席に落ちるところまで約11秒の中継を観られます。試合中のホームランでも同じ映像へ切り替わり、終了後に試合へ戻ります。中継中はSpaceで一時停止、Enterで最初から再生、Escで元の画面へ戻ります。
+
+MonoGameのBasicEffectと静的な頂点バッファで球場・ベース・フェンス・観客席を3D描画します。人物は仮の立体、球場は約2.3万三角形、内部解像度と30fps設定は従来どおりです。実機の最低動作環境や長時間の性能は未測定です。
+
+これは見え方を確認するための台本付きデモです。打球は毎回同じ軌道・同じ座席へ飛び、画面上で見失いにくいよう球を大きめにしています。物理シミュレーションや実在球場の再現ではありません。通常試合も3D観戦です。
+
+```powershell
+# 軌道・カメラ画角・フェンス越え・座席への着弾を検証
+dotnet run --project src/StrayStrayBaseball -c Release -- --trajectory-test
+
+# 3D描画の5段階を確認し、画像をGit管理外へ保存
+dotnet run --project src/StrayStrayBaseball -c Release -- --home-run-test --capture artifacts/home-run
+```
+
+3D採用の方針と素材の扱いは[描画方針](docs/Rendering.md)を参照してください。
+
+## 試合前のストーリー画面
+
+タイトルでEnterを押すと、ゲーム画面を上下1:1に分割します。上半分は3D球場、下半分は屋上の背景・立ち絵・台詞の吹き出しです。
+
+1. A案のリリーファが「みなさん、がんばってくださーい！」（4.5秒）。
+2. アンパイアが「プレイボール！」（2.5秒）。
+3. 分割を解除して通常の3D試合を開始。
+
+自動進行のほか、Enterまたはゲーム領域内のクリックで次へ進めます。夜空の余白はクリック対象外です。Escでタイトルへ戻れます。導入中は試合のイニング・アウト・得点を進めません。途中の試合をタイトルから再開するときは導入を繰り返しません。
+
+```powershell
+dotnet run --project src/StrayStrayBaseball -c Release -- --layout-test
+dotnet run --project src/StrayStrayBaseball -c Release -- --intro-test --capture artifacts/opening
+dotnet run --project src/StrayStrayBaseball -c Release -- --resize-test --capture artifacts/window-layout
+```
+
+立ち絵と会話背景は `Assets/Story`、制作原画と生成プロンプトは `output/imagegen/story/opening`。PNGはGit LFS管理です。

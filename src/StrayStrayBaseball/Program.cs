@@ -1,4 +1,6 @@
 using StrayStrayBaseball;
+using StrayStrayBaseball.Presentation;
+using Microsoft.Xna.Framework;
 
 if (args.Contains("--simulate"))
 {
@@ -9,7 +11,33 @@ if (args.Contains("--simulate"))
     Console.WriteLine($"Simulation OK: {match.AwayScore} - {match.HomeScore}; 9 innings completed.");
     return;
 }
+if (args.Contains("--trajectory-test"))
+{
+    var reachedStand = false;
+    for (var i = 0; i <= 1120; i++)
+    {
+        var time = i / 100f;
+        var ball = HomeRunFlight.BallAt(time);
+        var camera = HomeRunFlight.CameraAt(time);
+        var view = Matrix.CreateLookAt(camera.Position, camera.Target, Vector3.Up);
+        var projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.ToRadians(camera.Fov), 16f / 9, .1f, 500);
+        var projected = Vector4.Transform(new Vector4(ball, 1), view * projection);
+        if (!float.IsFinite(projected.W) || projected.W <= 0 || Math.Abs(projected.X / projected.W) > 1 || Math.Abs(projected.Y / projected.W) > 1 || projected.Z / projected.W < 0 || projected.Z / projected.W > 1)
+            throw new InvalidOperationException($"Ball left the camera frustum at {time} seconds.");
+        var radius = new Vector2(ball.X, ball.Z).Length();
+        if (time < HomeRunFlight.LandingTime && radius >= 110 && !reachedStand)
+        {
+            if (ball.Y <= 3.28f) throw new InvalidOperationException("Ball did not clear the outfield fence.");
+            reachedStand = true;
+        }
+    }
+    if (!reachedStand || Vector3.Distance(HomeRunFlight.BallAt(HomeRunFlight.LandingTime), HomeRunFlight.Landing) > .001f)
+        throw new InvalidOperationException("Ball did not reach the target seat.");
+    Console.WriteLine("Trajectory PASS: 1121 timeline samples; camera framing, fence clearance and spectator-seat landing.");
+    return;
+}
+if (args.Contains("--layout-test")) { LayoutChecks.Run(); return; }
 var captureIndex = Array.IndexOf(args, "--capture");
 var captureDirectory = captureIndex >= 0 && captureIndex + 1 < args.Length ? args[captureIndex + 1] : null;
-using var game = new BaseballGame(args.Contains("--smoke-test"), captureDirectory);
+using var game = new BaseballGame(args.Contains("--smoke-test"), captureDirectory, args.Contains("--home-run-test"), args.Contains("--intro-test"), args.Contains("--resize-test"));
 game.Run();

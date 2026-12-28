@@ -1,0 +1,42 @@
+using Microsoft.Xna.Framework;
+
+namespace StrayStrayBaseball.Presentation;
+
+public static class LayoutChecks
+{
+    public static void Run()
+    {
+        var cases = new[] { new Point(1920, 1080), new(1280, 720), new(960, 540), new(1000, 1000), new(2560, 1080), new(720, 1280), new(1001, 777), new(1, 1), new(1, 1000), new(1000, 1), new(3840, 2160) };
+        foreach (var size in cases) Check(size.X, size.Y);
+        for (var width = 1; width <= 65; width++) for (var height = 1; height <= 65; height++) Check(width, height);
+        if (!GameLayout.Fit(0, 1080).IsEmpty || !GameLayout.Fit(1920, 0).IsEmpty || !GameLayout.Fit(-1, 1).IsEmpty)
+            throw new InvalidOperationException("Minimized or invalid window sizes must be empty.");
+        if (GameLayout.Fit(1920, 1080) != new Rectangle(0, 0, 1920, 1080))
+            throw new InvalidOperationException("Full-HD aspect layout changed.");
+        if (GameLayout.UpperHalf.Height != GameLayout.LowerHalf.Height || GameLayout.UpperHalf.Bottom != GameLayout.LowerHalf.Top)
+            throw new InvalidOperationException("Opening must split vertically in a 1:1 ratio.");
+        var intro = new MatchIntro();
+        if (intro.Step != IntroStep.Lilifa) throw new InvalidOperationException("Opening must start with Lilifa.");
+        intro.Update(4.49f);
+        if (intro.Step != IntroStep.Lilifa) throw new InvalidOperationException("Cheer ended early.");
+        intro.Update(.02f);
+        if (intro.Step != IntroStep.Umpire) throw new InvalidOperationException("Umpire did not follow Lilifa.");
+        intro.Update(3);
+        if (intro.Step != IntroStep.Finished) throw new InvalidOperationException("Opening did not finish automatically.");
+        intro.Reset(); intro.Advance();
+        if (intro.Step != IntroStep.Umpire) throw new InvalidOperationException("Manual advance skipped umpire.");
+        intro.Advance();
+        if (intro.Step != IntroStep.Finished) throw new InvalidOperationException("Manual advance did not finish.");
+        Console.WriteLine("Layout PASS: 4236 window sizes, minimized cases, centered 16:9, equal upper/lower panels; automatic and manual intro order.");
+    }
+    private static void Check(int width, int height)
+    {
+        var frame = GameLayout.Fit(width, height);
+        if (frame.Width < 1 || frame.Height < 1 || frame.X < 0 || frame.Y < 0 || frame.Right > width || frame.Bottom > height)
+            throw new InvalidOperationException("Game frame escaped the window.");
+        if (Math.Abs(frame.Width * 9L - frame.Height * 16L) > 16 ||
+            Math.Abs(frame.Left - (width - frame.Right)) > 1 || Math.Abs(frame.Top - (height - frame.Bottom)) > 1)
+            throw new InvalidOperationException("Aspect ratio or centering failed.");
+        if (frame.Width != width && frame.Height != height) throw new InvalidOperationException("Game did not use the available area.");
+    }
+}

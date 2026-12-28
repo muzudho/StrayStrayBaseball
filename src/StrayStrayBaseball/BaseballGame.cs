@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using StrayStrayBaseball.Text;
+using StrayStrayBaseball.Presentation;
 
 namespace StrayStrayBaseball;
 
@@ -11,21 +12,29 @@ public sealed class BaseballGame : Game
     private SpriteBatch batch = null!;
     private JapaneseTextRenderer textRenderer = null!;
     private UiCatalog ui = null!;
+    private BaseballScene scene = null!;
+    private NightSkyBackdrop nightSky = null!;
+    private StoryPanel story = null!;
+    private readonly MatchIntro intro = new();
+    private bool television, centerCamera, introActive, matchStarted;
+    private readonly bool homeRunTest, smokeTest, introTest, resizeTest;
     private readonly string? captureDirectory;
     private Texture2D pixel = null!, title = null!;
     private RenderTarget2D canvas = null!;
     private KeyboardState previous;
+    private MouseState previousMouse;
     private Match match = new(7);
-    private bool playing, paused;
-    private double elapsed, motion;
-    private readonly bool smokeTest;
-    private int renderedFrames;
-    private readonly Color ink = new(27, 34, 59);
-    private readonly Color cream = new(255, 236, 198);
+    private bool playing, paused, resizeRequested = true;
+    private double elapsed;
+    private int renderedFrames, configuredTestFrame = -1;
+    private readonly Color ink = new(27, 34, 59), cream = new(255, 236, 198);
+    private static readonly Point[] ResizeCases = [new(1280, 720), new(1000, 1000), new(1600, 720), new(720, 1000), new(1280, 720)];
 
-    public BaseballGame(bool smokeTest = false, string? captureDirectory = null)
+    public BaseballGame(bool smokeTest = false, string? captureDirectory = null, bool homeRunTest = false, bool introTest = false, bool resizeTest = false)
     {
-        this.smokeTest = smokeTest;
+        this.smokeTest = smokeTest; this.homeRunTest = homeRunTest;
+        this.introTest = introTest; this.resizeTest = resizeTest;
+        television = homeRunTest;
         this.captureDirectory = captureDirectory;
         graphics = new GraphicsDeviceManager(this)
         {
@@ -35,152 +44,248 @@ public sealed class BaseballGame : Game
         };
         Window.Title = "Stray Stray Baseball";
         Window.AllowUserResizing = true;
+        Window.ClientSizeChanged += OnWindowSizeChanged;
         IsMouseVisible = true;
         TargetElapsedTime = TimeSpan.FromSeconds(1.0 / 30);
     }
+
+    private void OnWindowSizeChanged(object? sender, EventArgs e) => resizeRequested = true;
 
     protected override void LoadContent()
     {
         batch = new SpriteBatch(GraphicsDevice);
         textRenderer = new JapaneseTextRenderer(GraphicsDevice, batch);
         ui = new UiCatalog();
-        pixel = new Texture2D(GraphicsDevice, 1, 1);
-        pixel.SetData(new[] { Color.White });
+        pixel = new Texture2D(GraphicsDevice, 1, 1); pixel.SetData(new[] { Color.White });
         title = Texture2D.FromFile(GraphicsDevice, Path.Combine(AppContext.BaseDirectory, "Assets", "title-rooftop.png"));
-        canvas = new RenderTarget2D(GraphicsDevice, 960, 540);
+        canvas = new RenderTarget2D(GraphicsDevice, GameLayout.RenderWidth, GameLayout.RenderHeight, false, SurfaceFormat.Color, DepthFormat.Depth24);
+        scene = new BaseballScene(GraphicsDevice);
+        nightSky = new NightSkyBackdrop(GraphicsDevice);
+        story = new StoryPanel(GraphicsDevice, pixel, textRenderer, ui);
     }
 
     protected override void Update(GameTime gameTime)
     {
-        var keys = Keyboard.GetState();
+        var keys = Keyboard.GetState(); var mouse = Mouse.GetState();
         bool Press(Keys key) => keys.IsKeyDown(key) && previous.IsKeyUp(key);
+        void Remember() { previous = keys; previousMouse = mouse; }
+        if (introTest || resizeTest)
+        {
+            ConfigureInspection(); Remember(); base.Update(gameTime); return;
+        }
+        if (introActive)
+        {
+            if (Press(Keys.Escape)) { introActive = false; playing = false; }
+            else
+            {
+                var bounds = Window.ClientBounds;
+                var click = mouse.LeftButton == ButtonState.Pressed && previousMouse.LeftButton == ButtonState.Released
+                    && GameLayout.Fit(bounds.Width, bounds.Height).Contains(mouse.Position);
+                if (Press(Keys.Enter) || click) intro.Advance();
+                else intro.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+                if (Press(Keys.C)) centerCamera = !centerCamera;
+                if (intro.Step == IntroStep.Finished) { introActive = false; playing = true; matchStarted = true; }
+            }
+            Remember(); base.Update(gameTime); return;
+        }
+        if (Press(Keys.H)) { television = true; scene.Reset(); }
+        if (television)
+        {
+            if (homeRunTest && renderedFrames >= 5)
+            {
+                Console.WriteLine($"3D broadcast PASS: 5 camera/flight phases rendered; stadium {scene.TriangleCount} triangles.");
+                Exit();
+            }
+            if (Press(Keys.Escape)) television = false;
+            else if (Press(Keys.Enter)) scene.Reset();
+            else if (Press(Keys.Space)) scene.Paused = !scene.Paused;
+            if (homeRunTest) scene.Seek(new float[] { .5f, 2.4f, 5, 7.8f, 10.4f }[Math.Min(renderedFrames, 4)]);
+            else scene.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+            if (scene.Finished && !homeRunTest) television = false;
+            Remember(); base.Update(gameTime); return;
+        }
         if (Press(Keys.Escape)) { if (playing) playing = false; else Exit(); }
-        if (Press(Keys.Enter)) { playing = true; if (match.Finished) match = new Match(Random.Shared.Next()); }
+        if (Press(Keys.Enter))
+        {
+            if (match.Finished) { match = new Match(Random.Shared.Next()); matchStarted = false; elapsed = 0; paused = false; }
+            if (!matchStarted) { intro.Reset(); introActive = true; playing = false; }
+            else playing = true;
+        }
         if (playing && Press(Keys.Space)) paused = !paused;
+        if (playing && Press(Keys.C)) centerCamera = !centerCamera;
         if (playing && Press(Keys.R)) match.FavorRookie = !match.FavorRookie;
         if (playing && !paused && !match.Finished)
         {
-            var dt = gameTime.ElapsedGameTime.TotalSeconds;
-            elapsed += dt * (keys.IsKeyDown(Keys.Tab) ? 4 : 1);
-            motion += dt;
-            if (elapsed >= 1.8) { elapsed %= 1.8; match.Advance(); }
+            elapsed += gameTime.ElapsedGameTime.TotalSeconds * (keys.IsKeyDown(Keys.Tab) ? 4 : 1);
+            if (elapsed >= 1.8)
+            {
+                elapsed %= 1.8; match.Advance();
+                if (match.LastPlay == "HOME RUN") { television = true; scene.Reset(); }
+            }
         }
-        if (smokeTest && renderedFrames >= 4)
+        if (smokeTest && renderedFrames >= 5)
         {
-            Console.WriteLine("Graphics smoke test OK: title texture, render target, 2D field and presentation rendered.");
+            Console.WriteLine("Graphics smoke test OK: title, 3D match in two cameras, occupied bases and Japanese UI rendered.");
             Exit();
         }
-        previous = keys;
-        base.Update(gameTime);
+        Remember(); base.Update(gameTime);
+    }
+
+    private void ConfigureInspection()
+    {
+        var count = resizeTest ? ResizeCases.Length : 3;
+        if (renderedFrames >= count)
+        {
+            if (match.Inning != 1 || match.Outs != 0 || match.HomeScore != 0 || match.AwayScore != 0)
+                throw new InvalidOperationException("Match advanced during the opening inspection.");
+            Console.WriteLine(resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and full-screen 3D match rendered in order.");
+            Exit(); return;
+        }
+        if (configuredTestFrame == renderedFrames) return;
+        configuredTestFrame = renderedFrames;
+        if (resizeTest)
+        {
+            var size = ResizeCases[renderedFrames];
+            graphics.PreferredBackBufferWidth = size.X; graphics.PreferredBackBufferHeight = size.Y;
+            graphics.ApplyChanges();
+            introActive = renderedFrames is 1 or 2; playing = renderedFrames >= 3; television = renderedFrames == 4;
+            intro.Seek(renderedFrames == 2 ? 4.6f : 0); scene.Seek(8.8f);
+        }
+        else
+        {
+            introActive = renderedFrames < 2; playing = renderedFrames >= 2;
+            intro.Seek(renderedFrames == 0 ? 0 : 4.6f);
+        }
+    }
+
+    private bool SynchronizeWindowSize()
+    {
+        var client = Window.ClientBounds;
+        if (client.Width <= 0 || client.Height <= 0) return false;
+        if (!resizeRequested) return true;
+        resizeRequested = false;
+        var back = GraphicsDevice.PresentationParameters;
+        if (back.BackBufferWidth != client.Width || back.BackBufferHeight != client.Height)
+        {
+            graphics.PreferredBackBufferWidth = client.Width; graphics.PreferredBackBufferHeight = client.Height;
+            graphics.ApplyChanges();
+        }
+        return true;
     }
 
     protected override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.SetRenderTarget(canvas);
-        GraphicsDevice.Clear(ink);
+        if (!SynchronizeWindowSize()) return;
+        GraphicsDevice.SetRenderTarget(canvas); GraphicsDevice.Clear(ink);
+        if (introActive)
+        {
+            var viewport = GraphicsDevice.Viewport;
+            GraphicsDevice.Viewport = new Viewport(GameLayout.UpperHalf);
+            try { scene.DrawMatch(match, 0, centerCamera, panoramic: true); }
+            finally { GraphicsDevice.Viewport = viewport; }
+        }
+        else if (television) scene.DrawHomeRun();
+        else if (playing) scene.DrawMatch(match, (float)elapsed, centerCamera);
         batch.Begin(samplerState: SamplerState.LinearClamp);
-        if (!playing)
+        if (introActive)
+        {
+            story.Draw(batch, intro);
+            Box(16, 12, 335, 30, ink * .9f); Text(ui["introHeading"], 28, 15, cream, 2);
+        }
+        else if (television) DrawTelevisionOverlay();
+        else if (!playing)
         {
             batch.Draw(title, new Rectangle(0, 0, 960, 540), Color.White);
-            Box(230, 475, 500, 42, ink * .9f);
-            Text(ui["watch"], 348, 483, cream, 2);
+            Box(230, 435, 500, 32, ink * .9f); Text(ui["tvWatch"], 333, 438, cream, 2);
+            Box(230, 475, 500, 42, ink * .9f); Text(ui["watch"], 310, 483, cream, 2);
         }
-        else DrawMatch();
+        else DrawMatchOverlay();
         if (smokeTest && renderedFrames == 3) CheckFontCache();
-        batch.End();
-        textRenderer.EndFrame();
-        GraphicsDevice.SetRenderTarget(null);
-        CaptureFrame();
-        GraphicsDevice.Clear(Color.Black);
-        var viewport = GraphicsDevice.Viewport;
-        var scale = Math.Min(viewport.Width / 960f, viewport.Height / 540f);
-        var w = (int)(960 * scale); var h = (int)(540 * scale);
+        batch.End(); textRenderer.EndFrame();
+        GraphicsDevice.SetRenderTarget(null); CaptureFrame();
+        GraphicsDevice.Clear(ink);
+        var viewportSize = GraphicsDevice.Viewport;
+        var frame = GameLayout.Fit(viewportSize.Width, viewportSize.Height);
         batch.Begin(samplerState: SamplerState.LinearClamp);
-        batch.Draw(canvas, new Rectangle((viewport.Width - w) / 2, (viewport.Height - h) / 2, w, h), Color.White);
+        nightSky.Draw(batch, pixel, viewportSize.Width, viewportSize.Height, frame);
+        if (!frame.IsEmpty) batch.Draw(canvas, frame, Color.White);
         batch.End();
+        if (resizeTest) CaptureWindowFrame();
         renderedFrames++;
-        if (smokeTest && renderedFrames == 2) playing = true;
+        if (smokeTest)
+        {
+            if (renderedFrames == 2) { playing = true; matchStarted = true; }
+            if (renderedFrames == 3) centerCamera = true;
+            if (renderedFrames == 4) { centerCamera = false; Array.Fill(match.Bases, true); }
+        }
         base.Draw(gameTime);
     }
 
-    private Vector2 Ground(float x, float y) => new(470 + (x - y) * 160, 405 - (x + y) * 80);
-
-    private void DrawMatch()
+    private void DrawTelevisionOverlay()
     {
-        Box(0, 0, 960, 540, new Color(56, 62, 91));
-        // Rooftop and town: all geometry is drawn with 2D sprites.
-        for (var i = 0; i < 16; i++)
-        {
-            var top = 100 + (i * 37 % 85);
-            Box(i * 64, top, 58, 150, new Color(38, 43, 68));
-            Box(i * 64 + 12, top + 20, 9, 13, new Color(244, 180, 112));
-        }
-        Box(80, 254, 800, 230, new Color(117, 114, 118));
-        var corners = new[] { Ground(0, 0), Ground(1, 0), Ground(1, 1), Ground(0, 1) };
-        for (var i = 0; i < 4; i++) Line(corners[i], corners[(i + 1) % 4], cream, 3);
-        for (var i = 0; i < 4; i++)
-            Box((int)corners[i].X - 6, (int)corners[i].Y - 3, 12, 6, i > 0 && match.Bases[i - 1] ? Color.Orange : cream);
-        var people = new (float X, float Y, Color Color)[]
-        {
-            (0, 0, Color.Tomato), (.5f, .5f, Color.CornflowerBlue), (1.1f, .1f, Color.Goldenrod),
-            (.1f, 1.1f, Color.MediumAquamarine), (1, 1, Color.Plum), (1.6f, .4f, Color.Orange),
-            (.4f, 1.6f, Color.LightBlue), (1.5f, 1.5f, Color.LightGreen), (-.2f, -.2f, Color.IndianRed)
-        };
-        foreach (var person in people.OrderBy(p => Ground(p.X, p.Y).Y))
-        {
-            var p = Ground(person.X, person.Y);
-            Box((int)p.X - 12, (int)p.Y - 2, 25, 5, ink * .5f);
-            Box((int)p.X - 7, (int)p.Y - 23, 14, 21, person.Color);
-            Box((int)p.X - 6, (int)p.Y - 34, 12, 12, cream);
-        }
-        var t = (float)((motion % 1.8) / 1.8);
-        var ball = Vector2.Lerp(Ground(.5f, .5f), Ground(0, 0), t);
-        Box((int)ball.X - 4, (int)ball.Y, 9, 3, ink * .6f);
-        Box((int)ball.X - 3, (int)(ball.Y - 12 - Math.Sin(t * Math.PI) * 38), 6, 6, Color.White);
-        Box(20, 20, 920, 66, ink);
-        Text(ui["title"], 38, 28, cream, 2);
+        Box(20, 20, 920, 68, ink * .92f); Text(ui["tvLabel"], 38, 27, cream, 2);
+        Text(ui[scene.PhaseKey], 38, 54, Color.Goldenrod, 2);
+        Box(20, 474, 920, 48, ink * .92f); Text(ui["tvControls"], 36, 483, cream, 2);
+        Box(20, 531, 920, 4, ink); Box(20, 531, (int)(920 * scene.Seconds / HomeRunFlight.Duration), 4, Color.Goldenrod);
+        if (scene.Paused) Text(ui["paused"], 750, 28, cream, 2);
+    }
+    private void DrawMatchOverlay()
+    {
+        Box(20, 20, 920, 66, ink); Text(ui["title"], 38, 28, cream, 2);
+        Text(ui[centerCamera ? "viewCenter" : "viewWide"], 720, 28, Color.Goldenrod, 2);
         Text(ui.Format("score", match.AwayScore, match.HomeScore, match.Inning, ui[match.Bottom ? "bottom" : "top"], match.Outs), 38, 55, cream, 2);
         Text(ui[match.LastPlay], 30, 105, cream, 3);
-        Box(20, 465, 920, 60, ink);
-        Text(ui["controls"], 36, 472, cream, 2);
+        Box(20, 465, 920, 60, ink); Text(ui["controls"], 36, 472, cream, 2);
         Text(ui[match.Finished ? "finished" : paused ? "paused" : "auto"], 36, 499, Color.MediumAquamarine, 2);
         if (match.FavorRookie) Text(ui["rookie"], 690, 499, Color.Goldenrod, 2);
     }
-
     private void Box(int x, int y, int w, int h, Color color) => batch.Draw(pixel, new Rectangle(x, y, w, h), color);
-    private void Line(Vector2 a, Vector2 b, Color color, int width) =>
-        batch.Draw(pixel, a, null, color, MathF.Atan2(b.Y - a.Y, b.X - a.X), Vector2.Zero, new Vector2(Vector2.Distance(a, b), width), SpriteEffects.None, 0);
-
     private void Text(string text, int x, int y, Color color, int scale) =>
         textRenderer.Draw(text, new Rectangle(x, y, Math.Max(1, 930 - x), scale == 3 ? 38 : 24), color, scale == 3 ? 24 : 16);
 
     private void CaptureFrame()
     {
-        if (captureDirectory is null || (renderedFrames != 0 && renderedFrames != 2)) return;
+        if (captureDirectory is null || resizeTest || (!introTest && !homeRunTest && renderedFrames != 0 && renderedFrames != 2 && renderedFrames != 3 && renderedFrames != 4)) return;
         Directory.CreateDirectory(captureDirectory);
-        var name = renderedFrames == 0 ? "title-ja.png" : "match-ja.png";
-        using var file = File.Create(Path.Combine(captureDirectory, name));
-        canvas.SaveAsPng(file, canvas.Width, canvas.Height);
+        var name = introTest ? $"intro-{Math.Min(renderedFrames, 2)}.png" : homeRunTest ? $"home-run-{Math.Min(renderedFrames, 4)}.png" : renderedFrames switch
+        { 0 => "title-ja.png", 2 => "match-ja.png", 3 => "match-center.png", _ => "match-runners.png" };
+        using var file = File.Create(Path.Combine(captureDirectory, name)); canvas.SaveAsPng(file, canvas.Width, canvas.Height);
     }
-
+    private void CaptureWindowFrame()
+    {
+        if (renderedFrames >= ResizeCases.Length) return;
+        var back = GraphicsDevice.PresentationParameters;
+        var width = back.BackBufferWidth; var height = back.BackBufferHeight;
+        var frame = GameLayout.Fit(width, height);
+        if (width != Window.ClientBounds.Width || height != Window.ClientBounds.Height)
+            throw new InvalidOperationException("Window and backbuffer sizes differ after resize.");
+        var colors = new Color[width * height]; GraphicsDevice.GetBackBufferData(colors);
+        if ((frame.X > 0 || frame.Y > 0) && colors[0].B == 0)
+            throw new InvalidOperationException("Night sky margin was not rendered.");
+        if (captureDirectory is not null)
+        {
+            Directory.CreateDirectory(captureDirectory);
+            using var texture = new Texture2D(GraphicsDevice, width, height); texture.SetData(colors);
+            using var file = File.Create(Path.Combine(captureDirectory, $"window-{renderedFrames}-{width}x{height}.png"));
+            texture.SaveAsPng(file, width, height);
+        }
+        Console.WriteLine($"Window {width}x{height}: game {frame.Width}x{frame.Height} at ({frame.X},{frame.Y}).");
+    }
     private void CheckFontCache()
     {
         var offscreen = new Rectangle(-2000, -2000, 300, 32);
         textRenderer.Draw("八百屋の店長", offscreen, Color.White);
         var generated = textRenderer.RasterizationCount;
         textRenderer.Draw("八百屋の店長", offscreen, Color.White);
-        if (textRenderer.RasterizationCount != generated)
-            throw new InvalidOperationException("Repeated Japanese text was rasterized again.");
-        for (var i = 0; i < 140; i++)
-            textRenderer.Draw($"未来人の選手 {i}", offscreen, Color.White);
-        if (textRenderer.CachedCount != 128)
-            throw new InvalidOperationException("Font texture cache exceeded its capacity.");
+        if (textRenderer.RasterizationCount != generated) throw new InvalidOperationException("Repeated Japanese text was rasterized again.");
+        for (var i = 0; i < 140; i++) textRenderer.Draw($"未来人の選手 {i}", offscreen, Color.White);
+        if (textRenderer.CachedCount != 128) throw new InvalidOperationException("Font texture cache exceeded its capacity.");
         Console.WriteLine("Japanese text cache PASS: runtime names, reuse, capacity and deferred texture disposal.");
     }
-
     protected override void UnloadContent()
     {
-        textRenderer.Dispose(); canvas.Dispose(); title.Dispose(); pixel.Dispose(); batch.Dispose();
+        Window.ClientSizeChanged -= OnWindowSizeChanged;
+        story.Dispose(); nightSky.Dispose(); scene.Dispose(); textRenderer.Dispose(); canvas.Dispose(); title.Dispose(); pixel.Dispose(); batch.Dispose();
         base.UnloadContent();
     }
 }
