@@ -140,3 +140,5 @@ Aで走者／守備を追うカメラ、Dで両側のベンチ、Uで打席付�
 
 タイトル、台詞、試合、結果表示から次の試合へ自動で進みます。タイマーバーで今の段階の進み具合を表示します。
 自動保存から試合とアニメーションの続きへ復帰します。[保存とチャンネル](docs/SaveAndChannel.md)を参照してください。
+
+チャンネルは[配布ページ](https://github.com/muzudho/StrayStrayBaseball/releases)のStrayStrayBaseball.Channel ZIPを展開し、Setup.cmdから導入できます。公開済みの検査済みゲームを取得し、保存後に更新・再開します。

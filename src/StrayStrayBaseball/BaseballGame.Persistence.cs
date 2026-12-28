@@ -127,7 +127,8 @@ public sealed partial class BaseballGame
             if(channelSession is not null)
             {
                 var command=ChannelProtocol.Read<ChannelCommand>(Path.Combine(channelSession,"command.json"));
-                updatePending=command is {Protocol:1,Action:"update"};
+                updatePending=command is {Protocol:1,Action:"update",Time:{} time} &&
+                    DateTimeOffset.UtcNow-time<TimeSpan.FromSeconds(15) && time-DateTimeOffset.UtcNow<TimeSpan.FromSeconds(5);
                 WriteChannelStatus("ready",updatePending?"更新待ち：次のプレーの区切りで保存します。":"観戦中です。");
             }
         }

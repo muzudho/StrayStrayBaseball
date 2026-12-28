@@ -5,7 +5,7 @@ using System.IO;
 using System.Text.Json;
 
 public sealed record ChannelStatus(int Protocol,int ProcessId,string State,string Mode,int Turn,string Version,string Message,DateTimeOffset Time);
-public sealed record ChannelCommand(int Protocol,string Action);
+public sealed record ChannelCommand(int Protocol,string Action,DateTimeOffset? Time=null);
 public static class ChannelProtocol
 {
     public const int Version=1,UpdateExitCode=20,ResumeFailedExitCode=21;
