@@ -64,7 +64,7 @@ public sealed partial class BaseballGame
     internal SessionSave CaptureSession()=>new(SaveStore.Schema,SaveStore.Product,schedule.CompletedGames,match.Capture(),
         autoWatching,paused,playing,matchStarted,introActive,intro.Age,activePlay is not null,elapsed,
         television,scene.Seconds,scene.Paused,titleAge,resultsAge,centerCamera,scene.UniformCamera,
-        scene.ActionCamera,scene.VenueView,scene.DugoutCamera?(scene.AwayDugout?2:1):0,DateTimeOffset.UtcNow,playerDataVisible,playerData.Opponent,playerData.Selected);
+        scene.ActionCamera,scene.VenueView,scene.DugoutCamera?(scene.AwayDugout?2:1):0,DateTimeOffset.UtcNow,playerDataVisible,playerData.Opponent,playerData.Selected,playerData.Page);
     private void RestoreSession(SessionSave s)
     {
         SaveStore.Validate(s);schedule.Restore(s.CompletedGames);match=Match.Restore(s.Match,schedule.Current);
@@ -75,7 +75,7 @@ public sealed partial class BaseballGame
         scene.SetFixture(match.Fixture);scene.SetVenueView(s.VenueView);
         scene.UniformCamera=s.UniformCamera;scene.ActionCamera=s.ActionCamera;
         scene.DugoutCamera=false;if(s.DugoutView!=0)scene.SetDugoutView(s.DugoutView==1);
-        playerDataVisible=s.PlayerDataVisible;playerData.Opponent=s.OpponentData;playerData.Selected=s.SelectedPlayer;
+        playerDataVisible=s.PlayerDataVisible;playerData.Opponent=s.OpponentData;playerData.Selected=s.SelectedPlayer;playerData.Page=s.PlayerDataPage;
     }
     private bool TrySave()
     {

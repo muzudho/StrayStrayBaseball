@@ -5,7 +5,7 @@ public sealed record SessionSave(int Schema,string Product,int CompletedGames,Ma
     bool AutoWatching,bool Paused,bool Playing,bool MatchStarted,bool IntroActive,float IntroAge,
     bool ActivePlay,double Elapsed,bool Television,float BroadcastSeconds,bool BroadcastPaused,
     double TitleAge,double ResultsAge,bool CenterCamera,bool UniformCamera,bool ActionCamera,
-    int VenueView,int DugoutView,DateTimeOffset SavedAt,bool PlayerDataVisible=false,bool OpponentData=false,int SelectedPlayer=0);
+    int VenueView,int DugoutView,DateTimeOffset SavedAt,bool PlayerDataVisible=false,bool OpponentData=false,int SelectedPlayer=0,int PlayerDataPage=0);
 public sealed class FutureSaveException(string message):IOException(message);
 public sealed class SaveStore(string path)
 {
@@ -31,7 +31,7 @@ public sealed class SaveStore(string path)
             !double.IsFinite(s.ResultsAge) || s.ResultsAge is <0 or >3600 ||
             !float.IsFinite(s.IntroAge) || s.IntroAge is <0 or >7 ||
             !float.IsFinite(s.BroadcastSeconds) || s.BroadcastSeconds is <0 or >11.2f ||
-            s.VenueView is <0 or >4 || s.DugoutView is <0 or >2 || s.SelectedPlayer is <0 or >8 ||
+            s.VenueView is <0 or >4 || s.DugoutView is <0 or >2 || s.SelectedPlayer is <0 or >8 || s.PlayerDataPage is <0 or >1 ||
             (s.ActivePlay && s.Match.LastEvent is null) || (s.IntroActive && s.Playing))
             throw new InvalidDataException("Invalid SSB save.");
         Match.Restore(s.Match,SeriesSchedule.At(s.CompletedGames));

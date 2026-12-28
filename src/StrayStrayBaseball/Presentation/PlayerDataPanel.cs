@@ -41,6 +41,10 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
 {
     public bool Opponent {get;set;}
     public int Selected {get;set;}
+    public int Page {get;set;}
+    private static Rectangle PageButton=>new(12,328,232,25);
+    private static Rectangle PreviousButton=>new(14,486,150,24);
+    private static Rectangle NextButton=>new(172,486,150,24);
     public static Rectangle BallparkTab=>new(650,240,142,23);
     public static Rectangle DataTab=>new(796,240,152,23);
     private static Rectangle TeamButton=>new(704,328,240,24);
@@ -55,8 +59,11 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
     }
     public bool Click(Point point)
     {
+        if(PageButton.Contains(point)){Page=1-Page;return true;}
+        if(Page==1 && PreviousButton.Contains(point)){Selected=(Selected+8)%9;return true;}
+        if(Page==1 && NextButton.Contains(point)){Selected=(Selected+1)%9;return true;}
         if(TeamButton.Contains(point)){Opponent=!Opponent;return true;}
-        if(point.X>=12&&point.X<948&&point.Y>=376&&point.Y<511)
+        if(Page==0 && point.X>=12&&point.X<948&&point.Y>=376&&point.Y<511)
         {Selected=Math.Clamp((point.Y-376)/15,0,8);return true;}
         return false;
     }
@@ -64,11 +71,13 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
     {
         var panel=GameLayout.StoryArea;var club=Opponent?match.Fixture.Opponent:Clubs.Moonstrays;
         batch.Draw(pixel,panel,Ink);
-        text.Draw(ui["playerDataTitle"]+(match.PartialStatistics?ui["statsPartial"]:""),new(14,330,234,22),Mint,14);
+        batch.Draw(pixel,PageButton,new Color(47,61,78));
+        text.Draw(ui[Page==0?"dataPageList":"dataPageDetail"],new(20,330,218,22),Mint,13);
         clubs.Badge(batch,club,new(256,328,25,25));
         text.Draw(ui[club.NameKey],new(290,331,401,21),Paper,13);
         batch.Draw(pixel,TeamButton,club.Primary);
         text.Draw(ui[Opponent?"showOwnTeam":"showOpponent"],new(714,331,220,20),Paper,12);
+        if(Page==1){DrawDetail(batch,match,club,play,age);return;}
         var columns=new (string Key,int X,int Width)[]
         {
             ("dataNumber",14,35),("dataName",54,138),("dataPosition",199,62),("dataOrder",265,42),
@@ -87,6 +96,35 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
             Cell(row.Stats.PlateAppearances.ToString(),6);Cell(row.Stats.Hits.ToString(),7);
             Cell(row.Stats.Runs.ToString(),8);Cell(row.Stats.Steals.ToString(),9);
         }
-        text.Draw(ui.Format("rosterFooter",ui["federationName"]),new(14,515,495,16),new(255,211,142),10);
+        text.Draw(ui["dataPageHelp"],new(14,515,495,16),new(255,211,142),10);
+    }
+
+    private void DrawDetail(SpriteBatch batch,Match match,Club club,PlayEvent? play,float age)
+    {
+        var row=PlayerDataView.Row(match,club,Selected,play,age);
+        var body=Clubs.Player(club,Selected);
+        text.Draw($"#{row.Profile.Number:00}  {ui[row.Profile.NameKey]}",new(16,359,430,27),Mint,19);
+        text.Draw(ui[match.PartialStatistics?"detailPartial":"detailCurrent"],new(490,359,448,22),new(255,211,142),12);
+        var fields=new (string Key,string Value)[]{
+            ("dataJob",ui[row.Profile.OccupationKey]),("dataPosition",ui[row.Profile.PositionKey]),
+            ("dataOrder",row.Profile.BattingOrder.ToString()),("dataState",ui[row.StateKey]),
+            ("detailPAHit",$"{row.Stats.PlateAppearances} / {row.Stats.Hits}"),
+            ("detailRunSteal",$"{row.Stats.Runs} / {row.Stats.Steals}"),
+            ("detailBodyHeight",body.Height.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),
+            ("detailBodyWidth",body.Width.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),
+            ("detailBodyType",ui[body.Robot?"detailRobot":"detailHuman"]),
+            ("detailIdentifier",row.Profile.Id)
+        };
+        for(var i=0;i<fields.Length;i++){
+            var x=i%2==0?16:490;var y=392+i/2*18;
+            text.Draw(ui[fields[i].Key],new(x,y,180,18),new(255,211,142),12);
+            text.Draw(fields[i].Value,new(x+182,y,264,18),Paper,12);
+        }
+        foreach(var (rect,key) in new[]{(PreviousButton,"detailPrevious"),(NextButton,"detailNext")}){
+            batch.Draw(pixel,rect,new Color(47,61,78));
+            text.Draw(ui[key],new(rect.X+10,rect.Y+2,rect.Width-16,20),Mint,12);
+        }
+        text.Draw(ui["detailModelNote"],new(340,488,600,22),Paper,11);
+        text.Draw(ui["dataPageHelp"],new(14,515,495,16),new(255,211,142),10);
     }
 }

@@ -101,6 +101,7 @@ public sealed partial class BaseballGame : Game
         if(Press(Keys.P))playerDataVisible=!playerDataVisible;
         if(playerDataVisible)
         {
+            if(Press(Keys.Left)||Press(Keys.Right))playerData.Page=1-playerData.Page;
             if(Press(Keys.T))playerData.Opponent=!playerData.Opponent;
             if(Press(Keys.Down))playerData.Selected=(playerData.Selected+1)%9;
             if(Press(Keys.Up))playerData.Selected=(playerData.Selected+8)%9;
@@ -201,12 +202,12 @@ public sealed partial class BaseballGame : Game
 
     private void ConfigureInspection()
     {
-        var count = rosterTourTest ? 8 : motionTourTest ? 12 : dugoutTourTest ? 1 : clubTourTest ? 12 : levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
+        var count = rosterTourTest ? 12 : motionTourTest ? 12 : dugoutTourTest ? 1 : clubTourTest ? 12 : levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
         if (renderedFrames >= count)
         {
             if (!rosterTourTest && !motionTourTest && (match.Inning != 1 || match.Outs != 0 || match.HomeScore != 0 || match.AwayScore != 0))
                 throw new InvalidOperationException("Match advanced during the opening inspection.");
-            Console.WriteLine(rosterTourTest ? "Player data tour PASS: eight live own/opponent, hit/steal and exchange views; drawing did not mutate the match." : motionTourTest ? "Motion tour PASS: 12 pitch, hit, steal, fielding, throw, exchange and dugout frames." : dugoutTourTest ? "Dugout tour PASS: excavated floor, retaining walls, steps and benches rendered." : clubTourTest ? "Club tour PASS: 6 home/away series fixtures, 4 grounds and 12 field/uniform renders." : levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
+            Console.WriteLine(rosterTourTest ? "Player data tour PASS: twelve list/detail, own/opponent, hit/steal and exchange views; drawing did not mutate the match." : motionTourTest ? "Motion tour PASS: 12 pitch, hit, steal, fielding, throw, exchange and dugout frames." : dugoutTourTest ? "Dugout tour PASS: excavated floor, retaining walls, steps and benches rendered." : clubTourTest ? "Club tour PASS: 6 home/away series fixtures, 4 grounds and 12 field/uniform renders." : levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
             Exit(); return;
         }
         if (configuredTestFrame == renderedFrames) return;
@@ -215,16 +216,17 @@ public sealed partial class BaseballGame : Game
         {
             playing=true;introActive=false;television=false;centerCamera=false;playerDataVisible=true;
             scene.UniformCamera=false;scene.DugoutCamera=false;scene.ActionCamera=true;
-            var i=renderedFrames;playerData.Opponent=i is 1 or 7;
+            var i=renderedFrames;playerData.Opponent=i is 1 or 7 or 9 or 11;
+            playerData.Page=i>=8?1:0;
             match=i switch {
-                2 or 3=>MotionChecks.Example(PlayKind.Single),
-                4 or 5=>MotionChecks.Example(PlayKind.Steal),
+                2 or 3 or 8 or 9=>MotionChecks.Example(PlayKind.Single),
+                4 or 5 or 10 or 11=>MotionChecks.Example(PlayKind.Steal),
                 6=>MotionChecks.Example(PlayKind.GroundOut,true),
                 _=>new Match(7,SeriesSchedule.At(i==7?3:0))
             };
-            activePlay=i is >=2 and <=6?match.LastEvent:null;
-            elapsed=i switch {2=>1.2,3=>PlayMotion.ActionSeconds(activePlay!)+.4,4=>2.0,
-                5=>PlayMotion.ActionSeconds(activePlay!)+.5,6=>PlayMotion.ActionSeconds(activePlay!)+4,_=>.7};
+            activePlay=i is >=2 and <=6 or >=8 and <=11?match.LastEvent:null;
+            elapsed=i switch {2=>1.2,3 or 8 or 9=>PlayMotion.ActionSeconds(activePlay!)+.4,4=>2.0,
+                5 or 10 or 11=>PlayMotion.ActionSeconds(activePlay!)+.5,6=>PlayMotion.ActionSeconds(activePlay!)+4,_=>.7};
             playerData.Selected=i is 4 or 5?0:i==6?2:0;
             scene.SetFixture(match.Fixture);
             rosterInspectionState=System.Text.Json.JsonSerializer.Serialize(match.Capture());

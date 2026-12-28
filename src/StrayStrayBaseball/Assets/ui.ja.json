@@ -186,5 +186,21 @@
   "player3_5": "帆波スズ",
   "player3_6": "碁町トオル",
   "player3_7": "ポリッシュ９",
-  "player3_8": "水際フミ"
+  "player3_8": "水際フミ",
+  "dataPageList": "選手データ 1/2 一覧 →",
+  "dataPageDetail": "選手データ 2/2 詳細 →",
+  "dataPageHelp": "←→ ページ切替 / ↑↓ 選手 / T チーム / P 球場",
+  "detailPartial": "個人成績：更新後から集計",
+  "detailCurrent": "個人成績：この試合の集計",
+  "detailPAHit": "打席 / 安打",
+  "detailRunSteal": "得点 / 盗塁",
+  "detailBodyHeight": "モデル縦倍率",
+  "detailBodyWidth": "モデル横倍率",
+  "detailBodyType": "モデル区分",
+  "detailRobot": "ロボット型",
+  "detailHuman": "人物型",
+  "detailIdentifier": "選手ID",
+  "detailPrevious": "前の選手 ↑",
+  "detailNext": "次の選手 ↓",
+  "detailModelNote": "モデル倍率は見た目用。走力・肩力などの能力値は未実装。"
 }

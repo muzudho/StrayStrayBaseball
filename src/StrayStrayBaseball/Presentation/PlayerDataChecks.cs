@@ -38,9 +38,9 @@ public static class PlayerDataChecks
         if(!legacy.PartialStatistics || legacy.Statistics(play.BattingHome,play.BatterSlot).Hits!=0)
             throw new InvalidOperationException("Legacy statistics were fabricated.");
         legacy.Advance();Match.Restore(legacy.Capture(),legacy.Fixture);
-        var saved=SaveChecks.Snapshot(match,3,true) with{PlayerDataVisible=true,OpponentData=true,SelectedPlayer=4};
+        var saved=SaveChecks.Snapshot(match,3,true) with{PlayerDataVisible=true,OpponentData=true,SelectedPlayer=4,PlayerDataPage=1};
         var loaded=SaveStore.Parse(JsonSerializer.Serialize(saved));
-        if(!loaded.PlayerDataVisible||!loaded.OpponentData||loaded.SelectedPlayer!=4)
+        if(!loaded.PlayerDataVisible||!loaded.OpponentData||loaded.SelectedPlayer!=4||loaded.PlayerDataPage!=1)
             throw new InvalidOperationException("Player data view did not persist.");
         for(var seed=0;seed<32;seed++)
         {
