@@ -133,6 +133,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
                 if(p.Change is not null||p.FoulCatch is not null||p.Kind is PlayKind.Steal or PlayKind.CaughtStealing)throw new InvalidDataException("Unexpected timing metadata.");
                 TimingRules.Validate(timing);
             }
+            if(p.Spin is {} spin){if(p.Timing is null||p.Kind is not (PlayKind.GroundOut or PlayKind.FlyOut or PlayKind.Single or PlayKind.Double or PlayKind.HomeRun))throw new InvalidDataException("Unexpected batted spin.");SpinRules.Validate(spin);}
             if(p.FoulCatch is {} foul){if(state.ParkVersion==0||p.GroundBall is not null)throw new InvalidDataException("Unexpected foul catch rules.");FoulCatchRules.Validate(foul,fixture.Home.Id,p.Kind);}
             if(p.GroundBall is {} ground){if(state.SurfaceVersion==0)throw new InvalidDataException("Legacy match contains new surface rules.");GroundBallTrajectory.Validate(ground,fixture.Home.Id,p.Kind);}
             if(p.Kind==PlayKind.PitchingChange){
@@ -178,7 +179,10 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
         if(foul is not null){Resolve(PlayKind.FlyOut,foul:foul);return;}
         var surface=SurfaceVersion==0?new GroundBallResult(kind,null):GroundBallGenerator.Create(kind,Fixture.Home.Id,playNumber+1,random);
         Resolve(surface.Kind,surface.Path);
-        LastEvent=LastEvent! with{Timing=PitchTimingGenerator.Create(this,LastEvent!,random.State)};
+        var timing=PitchTimingGenerator.Create(this,LastEvent!,random.State);
+        var offense=LastEvent!.BattingHome?Fixture.Home:Fixture.Away;
+        var contact=LastEvent.Kind is PlayKind.GroundOut or PlayKind.FlyOut or PlayKind.Single or PlayKind.Double or PlayKind.HomeRun;
+        LastEvent=LastEvent with{Timing=timing,Spin=contact?SpinRules.Create(SpinRules.Profile(offense.Id,PlayerIndex(LastEvent.BattingHome,LastEvent.BatterSlot)),random.State^(uint)LastEvent.Number*2246822519u,timing.LeftBatting):null};
     }
     // Deterministic fixtures for motion/rules checks; never called by normal input.
     internal void ResolveForCheck(PlayKind kind,GroundBallPath? ground=null,FoulCatchPath? foul=null)

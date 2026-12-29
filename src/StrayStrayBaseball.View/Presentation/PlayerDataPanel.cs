@@ -192,7 +192,7 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
         var registered=PitcherDataView.Rows(match,club,play,age).Any(p=>p.Profile.Id==row.Profile.Id);
         Cell($"#{row.Profile.Number:00}  {ui[row.Profile.NameKey]}",16,359,374,Mint,18);
         Cell(ui[match.PartialStatistics?"detailPartial":"detailCurrent"],405,359,375,Gold);
-        PersonalAbilityCards.Draw(batch,pixel,text,ui,timing,registered?"personalRegistered":"personalReserve",row.Profile.OccupationKey);
+        PersonalAbilityCards.Draw(batch,pixel,text,ui,timing,registered?"personalRegistered":"personalReserve",row.Profile.OccupationKey,SpinRules.Profile(club.Id,member));
         Cell(ui.Format("personalLiveStats",ui[row.StateKey],row.Stats.PlateAppearances,row.Stats.Hits,row.Stats.Runs,row.Stats.Steals),16,498,765,Gold,11);
     }
     private void DrawBench(SpriteBatch batch,Match match,Club club,SeriesSchedule? schedule){

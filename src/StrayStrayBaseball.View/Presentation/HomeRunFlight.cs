@@ -17,9 +17,12 @@ public static class HomeRunFlight
     }
     public static Vector3 Landing => SeatPosition(LandingRow, LandingColumn) + Vector3.Up * .9f;
 
-    public static Vector3 BallAt(float seconds,float? angle=null){
-        var ball=OriginalBallAt(seconds);
-        return angle is {} a&&seconds>=ContactTime?Vector3.Transform(ball,Rotation(a)):ball;
+    public static Vector3 BallAt(float seconds,float? angle=null,BattedSpin? spin=null){
+        var flight=FlightSeconds(seconds,spin);
+        var ball=OriginalBallAt(flight);
+        if(angle is {} a&&seconds>=ContactTime)ball=Vector3.Transform(ball,Rotation(a));
+        if(spin is not null&&seconds>=ContactTime&&flight<=LandingTime){var t=Math.Clamp((flight-ContactTime)/(LandingTime-ContactTime),0,1);ball.Y+=132*t*(1-t)*(SpinRules.Lift(spin)-1);ball+=SpinRules.Bend(angle is {} b?Vector3.Transform(Landing,Rotation(b)):Landing,t,spin);}
+        return ball;
     }
     private static Matrix Rotation(float angle)=>Matrix.CreateRotationY(-MathHelper.ToRadians(angle-TimingRules.Bearing(Landing)));
     private static Vector3 OriginalBallAt(float seconds)
@@ -37,12 +40,14 @@ public static class HomeRunFlight
         return ball;
     }
 
-    public static (Vector3 Position, Vector3 Target, float Fov) CameraAt(float seconds,float? angle=null){
-        var camera=OriginalCameraAt(seconds);
-        if(angle is not {} a||seconds<1.55f)return camera;
-        var rotation=Rotation(a);
-        return(Vector3.Transform(camera.Position,rotation),Vector3.Transform(camera.Target,rotation),camera.Fov);
+    public static (Vector3 Position, Vector3 Target, float Fov) CameraAt(float seconds,float? angle=null,BattedSpin? spin=null){
+        var flight=FlightSeconds(seconds,spin);var camera=OriginalCameraAt(flight);
+        if(angle is {} a&&flight>=1.55f){var rotation=Rotation(a);camera=(Vector3.Transform(camera.Position,rotation),Vector3.Transform(camera.Target,rotation),camera.Fov);}
+        if(spin is not null&&flight>=1.55f)camera=(camera.Position,camera.Target+BallAt(seconds,angle,spin)-BallAt(flight,angle),camera.Fov);
+        return camera;
     }
+    public static float SpinLandingTime(BattedSpin? spin)=>ContactTime+(LandingTime-ContactTime)*SpinRules.Hang(spin);
+    private static float FlightSeconds(float seconds,BattedSpin? spin)=>seconds<ContactTime?seconds:ContactTime+(seconds-ContactTime)/SpinRules.Hang(spin);
     private static (Vector3 Position, Vector3 Target, float Fov) OriginalCameraAt(float seconds)
     {
         if (seconds < 1.55f) return (new(0, 4.5f, -55), new(0, 1.2f, 0), 28);

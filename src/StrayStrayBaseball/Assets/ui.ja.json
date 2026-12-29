@@ -588,5 +588,15 @@
   "clubFarmUnsetNote": "二軍選手の打撃・投球能力は、まだ設定されていません。",
   "clubPersonalTitle": "球団の個人データ",
   "clubPersonalNoMatch": "この球団は現在表示中の試合に出場していません。能力値を表示しています。",
-  "clubPersonalHelp": "Esc／一覧に戻る：球団一覧へ　スクロール位置と選択を保持します。"
+  "clubPersonalHelp": "Esc／一覧に戻る：球団一覧へ　スクロール位置と選択を保持します。",
+  "spinTop": "トップスピン",
+  "spinBack": "バックスピン",
+  "spinSide": "サイドスピン",
+  "spinLow": "低回転",
+  "spinHabit": "当たり方の癖",
+  "spinTendency": "出やすい回転",
+  "spinHabitTop": "上側に当てがち",
+  "spinHabitBack": "下側に当てがち",
+  "spinHabitSide": "横をこすりがち",
+  "spinHabitLow": "中心を捉えがち"
 }

@@ -91,7 +91,7 @@ public sealed class ClubDataPanel(Texture2D pixel,JapaneseTextRenderer text,UiCa
         if(person.Player){
             var timing=Ability(club,person);
             var registered=person.PositionKey=="posPitcher"||matched&&person.MatchMember is {} member&&PitcherDataView.Rows(match!,club,play,age).Any(p=>p.Profile.Id==person.Id);
-            PersonalAbilityCards.Draw(batch,pixel,text,ui,timing,timing is null?"clubFarmAbility":registered?"personalRegistered":"personalReserve",person.OccupationKey);
+            PersonalAbilityCards.Draw(batch,pixel,text,ui,timing,timing is null?"clubFarmAbility":registered?"personalRegistered":"personalReserve",person.OccupationKey,timing is null?null:SpinRules.Profile(club.Id,person.MatchMember!.Value));
             if(matched&&person.MatchMember is {} id){var row=PlayerDataView.MemberRow(match!,club,id,play,age);Label(ui.Format("personalLiveStats",ui[row.StateKey],row.Stats.PlateAppearances,row.Stats.Hits,row.Stats.Runs,row.Stats.Steals),16,498,765,11,Gold);}
             else Label(ui[timing is null?"clubFarmUnsetNote":"clubPersonalNoMatch"],16,498,765,11,Gold);
         }else{

@@ -32,7 +32,9 @@ internal static class PlayMotion
         :p.Kind==PlayKind.FlyOut?5+p.Number%3:p.Number%2==0?5:7);
     public static Vector3 FieldTarget(PlayEvent p){
         var target=OriginalTarget(p);
-        return p.Timing is {} timing?TimingRules.Redirect(target,timing.AngleDegrees):target;
+        if(p.Timing is {} timing)target=TimingRules.Redirect(target,timing.AngleDegrees);
+        if(SpinRules.Airborne(p)&&p.Spin is {} spin){target*=SpinRules.Range(spin);target=TimingRules.Redirect(target,Math.Clamp(TimingRules.Bearing(target)+SpinRules.Cut(spin),-43,43));}
+        return target;
     }
     private static Vector3 OriginalTarget(PlayEvent p)
     {
@@ -137,7 +139,7 @@ internal static class PlayMotion
         return frame with{Actors=actors,Staff=StaffMotion.Sample(match,play,age)};
     }
     internal static float PickupSeconds(PlayEvent play)=>play.FoulCatch is not null?FoulCatchRules.CatchSeconds:
-        play.GroundBall?.PickupSeconds??(play.Kind==PlayKind.GroundOut?1.65f:play.Kind==PlayKind.Double?3.1f:play.Kind==PlayKind.FlyOut?3.0f:2.45f);
+        play.GroundBall?.PickupSeconds??(play.Kind==PlayKind.GroundOut?1.65f:play.Kind==PlayKind.Double?3.1f:play.Kind==PlayKind.FlyOut?3.0f:2.45f)*(SpinRules.Airborne(play)?SpinRules.Hang(play.Spin):1);
     private static MotionFrame SampleCore(Match match,PlayEvent? play,float age)
     {
         var fixture=match.Fixture;
@@ -286,7 +288,7 @@ internal static class PlayMotion
     }
     private static Vector3 Ball(PlayEvent play,float age,float pickup,int stadium)
     {
-        if(play.Kind==PlayKind.HomeRun)return HomeRunFlight.BallAt(Math.Min(HomeRunFlight.Duration,age+1.2f),play.Timing?.AngleDegrees);
+        if(play.Kind==PlayKind.HomeRun)return HomeRunFlight.BallAt(Math.Min(HomeRunFlight.Duration,age+1.2f),play.Timing?.AngleDegrees,play.Spin);
         if(play.Kind is PlayKind.Steal or PlayKind.CaughtStealing)
         {
             var move=play.Movements[0];
@@ -305,7 +307,7 @@ internal static class PlayMotion
         {
             var t=Math.Clamp(age/pickup,0,1);
             var height=play.Kind==PlayKind.FlyOut?18:play.Kind==PlayKind.GroundOut ? .55f:play.Kind==PlayKind.Double?9:5;
-            return Vector3.Lerp(new(0,1.05f,0),target,t)+Vector3.Up*MathF.Sin(t*MathF.PI)*height;
+            return Vector3.Lerp(new(0,1.05f,0),target,t)+Vector3.Up*MathF.Sin(t*MathF.PI)*height*(SpinRules.Airborne(play)?SpinRules.Lift(play.Spin):1)+(SpinRules.Airborne(play)?SpinRules.Bend(target,t,play.Spin):Vector3.Zero);
         }
         if(age<pickup+.3f)return target+Vector3.Up*Math.Clamp((age-pickup)/.3f,0,1);
         var destination=play.Kind==PlayKind.GroundOut?Bases[1]:play.Kind==PlayKind.Double

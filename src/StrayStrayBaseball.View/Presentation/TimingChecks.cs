@@ -20,7 +20,7 @@ public static class TimingChecks
                 match.Advance();var play=match.LastEvent!;
                 if(play.Timing is {} timing){TimingRules.Validate(timing);angles.Add((int)timing.AngleDegrees);samples++;
                     if(play.Kind is PlayKind.Single or PlayKind.Double or PlayKind.FlyOut or PlayKind.GroundOut){
-                        if(Math.Abs(TimingRules.Bearing(PlayMotion.FieldTarget(play))-timing.AngleDegrees)>.002)throw new Exception("Rendered target angle.");
+                        if(Math.Abs(TimingRules.Bearing(PlayMotion.FieldTarget(play))-(SpinRules.Airborne(play)?Math.Clamp(timing.AngleDegrees+SpinRules.Cut(play.Spin),-43,43):timing.AngleDegrees))>.002)throw new Exception("Rendered target angle.");
                     }
                 }
                 var saved=JsonSerializer.Serialize(match.Capture());

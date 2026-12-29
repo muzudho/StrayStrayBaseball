@@ -189,7 +189,7 @@ public sealed class BaseballScene : IDisposable
         DayPhase=MatchDaylight.Phase(match.Fixture,match.Inning);showSupporters=!match.Fixture.Rainout;quietCheering=MatchDaylight.QuietExtra(match.Fixture,match.Inning);
         var play = match.LastEvent?.Kind == PlayKind.HomeRun ? match.LastEvent : null;
         var frame = PlayMotion.Sample(match, play, Math.Max(0, Seconds - 1.2f));
-        DrawWorld(HomeRunFlight.CameraAt(Seconds,play?.Timing?.AngleDegrees), HomeRunFlight.BallAt(Seconds,play?.Timing?.AngleDegrees),
+        DrawWorld(HomeRunFlight.CameraAt(Seconds,play?.Timing?.AngleDegrees,play?.Spin), HomeRunFlight.BallAt(Seconds,play?.Timing?.AngleDegrees,play?.Spin),
             MathHelper.Clamp((Seconds - 1.05f) / .35f, 0, 1), frame, Seconds < 1.65f, true);
     }
 

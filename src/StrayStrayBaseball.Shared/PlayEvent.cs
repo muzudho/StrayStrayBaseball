@@ -5,4 +5,4 @@ public enum PlayKind { GroundOut, FlyOut, Strikeout, Single, Double, HomeRun, St
 public sealed record RunnerMove(int Slot,int From,int To,bool Out=false);
 public sealed record PlayEvent(int Number,PlayKind Kind,bool BattingHome,int Inning,int OutsBefore,
     int BatterSlot,int[] BeforeRunners,int[] AfterRunners,IReadOnlyList<RunnerMove> Movements,
-    bool HalfEnded,bool GameEnded,int AwayScoreBefore,int HomeScoreBefore,PitchingChange? Change=null,GroundBallPath? GroundBall=null,FoulCatchPath? FoulCatch=null,PitchTiming? Timing=null);
+    bool HalfEnded,bool GameEnded,int AwayScoreBefore,int HomeScoreBefore,PitchingChange? Change=null,GroundBallPath? GroundBall=null,FoulCatchPath? FoulCatch=null,PitchTiming? Timing=null,BattedSpin? Spin=null);
