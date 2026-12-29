@@ -91,6 +91,7 @@ internal static class Checks
                 using var p=Process.GetProcessById(run.Pid);if(!p.WaitForExit(5000))p.Kill();}
         }
         await RetryChecks.Run(root,args[1]);
+        await ReconnectChecks.Run(root,args[1]);
         Console.WriteLine("PASS: release channels, SHA-256 install/rejection, ZIP traversal, real helper startup/update/rollback, save recovery, stop leaves game alive, UI render.");
     }
     static async Task Until(Func<Task<bool>> predicate)

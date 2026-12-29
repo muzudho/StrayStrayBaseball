@@ -42,11 +42,17 @@ public sealed class ChannelController:IDisposable
         http.DefaultRequestHeaders.UserAgent.ParseAdd("StrayStrayBaseball.Channel/0.1.0");http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         installer=new(http,root);
         if(Settings.Run is {} run){
+            Process? candidate=null;
             try{
-                var candidate=Process.GetProcessById(run.Pid);
+                candidate=Process.GetProcessById(run.Pid);
                 if(Math.Abs((candidate.StartTime.ToUniversalTime()-run.Started.UtcDateTime).TotalSeconds)>2 || !string.Equals(candidate.MainModule?.FileName,Path.Combine(run.Release.Directory,"StrayStrayBaseball.exe"),StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("別のプロセスです。");
-                process=candidate;Message="起動中の放送に再接続しました。";
-            }catch(Exception e) when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){Settings.Run=null;Settings.Watching=false;Message="前回のゲームが見つかりません。保存を保持しています。［観戦を開始］で再開できます。";}
+                // Retain a native handle while alive, so its exit code survives a launcher restart.
+                _=candidate.Handle;process=candidate;candidate=null;Message="起動中の放送に再接続しました。";
+            }catch(Exception e) when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){
+                var resume=Settings.Watching&&(Settings.Switch is not null||Settings.AutoUpdate&&Settings.Available is not null&&SavedUpdate(run));
+                Settings.Run=null;if(!resume)Settings.Watching=false;
+                Message=resume?"保存済みの更新・復旧処理を再開します。":"前回のゲームが見つかりません。保存を保持しています。［観戦を開始］で再開できます。";
+            }finally{candidate?.Dispose();}
         }
     }
     public void SaveSettings()=>ChannelProtocol.Write(settingsFile,Settings);
@@ -79,7 +85,7 @@ public sealed class ChannelController:IDisposable
         if(busy || disposed)return;busy=true;
         try{
             if(process!=null && process.HasExited){
-                int exit=process.ExitCode;process.Dispose();process=null;Status=null;healthySince=null;
+                int exit=ExitCode(process);process.Dispose();process=null;Status=null;healthySince=null;
                 Settings.Run=null;SaveSettings();
                 if(Settings.Switch!=null){await RollBack("新版が再開確認前に終了しました。");return;}
                 if(exit==ChannelProtocol.UpdateExitCode && Settings.Available is {} next && Settings.Watching && Settings.AutoUpdate){SwitchTo(next);return;}
@@ -129,6 +135,16 @@ public sealed class ChannelController:IDisposable
         }catch(OperationCanceledException){Message="通信を中断しました。現在のゲームと保存は保持しています。";}
         catch(Exception e){Message=e.Message;Log(e);}
         finally{busy=false;}
+    }
+    private static bool SavedUpdate(ActiveRun run){
+        var status=ChannelProtocol.Read<ChannelStatus>(Path.Combine(run.Session,"status.json"));
+        return status is {Protocol:1,State:"saved-exit"}&&status.ProcessId==run.Pid&&status.Time>=run.Started&&status.Time<=DateTimeOffset.UtcNow.AddMinutes(1);
+    }
+    private int ExitCode(Process ended){
+        try{return ended.ExitCode;}
+        catch(InvalidOperationException error){
+            Log(error);return Settings.Run is {} run&&SavedUpdate(run)?ChannelProtocol.UpdateExitCode:-1;
+        }
     }
     private void SwitchTo(InstalledRelease next)
     {

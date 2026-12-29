@@ -9,7 +9,7 @@ while(DateTimeOffset.UtcNow<limit){
     ChannelProtocol.Write(Path.Combine(session,"status.json"),new ChannelStatus(1,Environment.ProcessId,"ready",File.Exists(Path.Combine(AppContext.BaseDirectory,"manual-mode"))?"manual":"watching",42,"test","fake game",DateTimeOffset.UtcNow));
     var command=ChannelProtocol.Read<ChannelCommand>(Path.Combine(session,"command.json"));
     if(command?.Action=="stop")return 0;
-    if(command?.Action=="update"&&!File.Exists(Path.Combine(AppContext.BaseDirectory,"manual-mode"))){File.WriteAllText(save,"boundary-save");return ChannelProtocol.UpdateExitCode;}
+    if(command?.Action=="update"&&!File.Exists(Path.Combine(AppContext.BaseDirectory,"manual-mode"))){File.WriteAllText(save,"boundary-save");ChannelProtocol.Write(Path.Combine(session,"status.json"),new ChannelStatus(1,Environment.ProcessId,"saved-exit","watching",42,"test","saved for update",DateTimeOffset.UtcNow));return ChannelProtocol.UpdateExitCode;}
     Thread.Sleep(50);
 }
 return 0;
