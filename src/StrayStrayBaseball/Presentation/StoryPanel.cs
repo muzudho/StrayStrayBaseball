@@ -49,6 +49,7 @@ public sealed class StoryPanel : IDisposable
         if (!match.Finished && !paused && match.LastBattingHome != match.Fixture.MoonAtHome)
             line = (match.LastPlay is "OUT" or "CAUGHT STEALING") ? "storyDefenseOut" : match.LastPlay == "PLAY BALL" ? "introCheer" : "storyOpponentHit";
         if(playPending && !paused && !television) line = "storyWatching";
+        if(match.LastPlay=="PITCHING CHANGE"&&!paused)line="storyPitchChange";
         var hint = returning ? "returningHint" : television ? "tvControls" : match.Finished ? "finished" : paused ? "paused" : "controls";
         DrawContent(batch, lilifa, "introLilifaName", line, hint,
             television ? broadcastSeconds / HomeRunFlight.Duration : null,

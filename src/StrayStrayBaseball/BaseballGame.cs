@@ -23,7 +23,7 @@ public sealed partial class BaseballGame : Game
     private readonly SeriesSchedule schedule = new();
     private readonly MatchIntro intro = new();
     private bool television, centerCamera, introActive, matchStarted;
-    private readonly bool homeRunTest, smokeTest, introTest, resizeTest, levelTourTest, clubTourTest, dugoutTourTest, motionTourTest, rosterTourTest;
+    private readonly bool homeRunTest, smokeTest, introTest, resizeTest, levelTourTest, clubTourTest, dugoutTourTest, motionTourTest, rosterTourTest, staffTourTest;
     private string? rosterInspectionState;
     private readonly string? captureDirectory;
     private Texture2D pixel = null!, title = null!;
@@ -38,10 +38,10 @@ public sealed partial class BaseballGame : Game
     private readonly Color ink = new(27, 34, 59), cream = new(255, 236, 198);
     private static readonly Point[] ResizeCases = [new(1280, 720), new(1000, 1000), new(1600, 720), new(720, 1000), new(1280, 720)];
 
-    public BaseballGame(bool smokeTest = false, string? captureDirectory = null, bool homeRunTest = false, bool introTest = false, bool resizeTest = false, bool levelTourTest = false, bool clubTourTest = false, bool dugoutTourTest = false, bool motionTourTest = false, bool rosterTourTest = false)
+    public BaseballGame(bool smokeTest = false, string? captureDirectory = null, bool homeRunTest = false, bool introTest = false, bool resizeTest = false, bool levelTourTest = false, bool clubTourTest = false, bool dugoutTourTest = false, bool motionTourTest = false, bool rosterTourTest = false,bool staffTourTest=false)
     {
         this.smokeTest = smokeTest; this.homeRunTest = homeRunTest;
-        this.introTest = introTest; this.resizeTest = resizeTest; this.levelTourTest = levelTourTest; this.clubTourTest = clubTourTest; this.dugoutTourTest = dugoutTourTest; this.motionTourTest = motionTourTest; this.rosterTourTest=rosterTourTest;
+        this.introTest = introTest; this.resizeTest = resizeTest; this.levelTourTest = levelTourTest; this.clubTourTest = clubTourTest; this.dugoutTourTest = dugoutTourTest; this.motionTourTest = motionTourTest; this.rosterTourTest=rosterTourTest;this.staffTourTest=staffTourTest;
         television = homeRunTest;
         this.captureDirectory = captureDirectory;
         graphics = new GraphicsDeviceManager(this)
@@ -93,7 +93,7 @@ public sealed partial class BaseballGame : Game
         if(watchTest&&renderedFrames>15000)throw new TimeoutException("Auto-watch did not advance.");
         bool Press(Keys key) => keys.IsKeyDown(key) && previous.IsKeyUp(key);
         void Remember() { previous = keys; previousMouse = mouse; ServicePersistence(gameTime.ElapsedGameTime.TotalSeconds); }
-        if (introTest || resizeTest || levelTourTest || clubTourTest || dugoutTourTest || motionTourTest || rosterTourTest)
+        if (introTest || resizeTest || levelTourTest || clubTourTest || dugoutTourTest || motionTourTest || rosterTourTest || staffTourTest)
         {
             ConfigureInspection(); Remember(); base.Update(gameTime); return;
         }
@@ -202,16 +202,28 @@ public sealed partial class BaseballGame : Game
 
     private void ConfigureInspection()
     {
-        var count = rosterTourTest ? 12 : motionTourTest ? 12 : dugoutTourTest ? 1 : clubTourTest ? 12 : levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
+        var count = staffTourTest ? 20 : rosterTourTest ? 12 : motionTourTest ? 12 : dugoutTourTest ? 1 : clubTourTest ? 12 : levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
         if (renderedFrames >= count)
         {
-            if (!rosterTourTest && !motionTourTest && (match.Inning != 1 || match.Outs != 0 || match.HomeScore != 0 || match.AwayScore != 0))
+            if (!staffTourTest && !rosterTourTest && !motionTourTest && (match.Inning != 1 || match.Outs != 0 || match.HomeScore != 0 || match.AwayScore != 0))
                 throw new InvalidOperationException("Match advanced during the opening inspection.");
-            Console.WriteLine(rosterTourTest ? "Player data tour PASS: twelve list/detail, own/opponent, hit/steal and exchange views; drawing did not mutate the match." : motionTourTest ? "Motion tour PASS: 12 pitch, hit, steal, fielding, throw, exchange and dugout frames." : dugoutTourTest ? "Dugout tour PASS: excavated floor, retaining walls, steps and benches rendered." : clubTourTest ? "Club tour PASS: 6 home/away series fixtures, 4 grounds and 12 field/uniform renders." : levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
+            Console.WriteLine(staffTourTest ? "Staff tour PASS: 20 bench, umpire, coach, home/away relief and live roster frames." : rosterTourTest ? "Player data tour PASS: twelve list/detail, own/opponent, hit/steal and exchange views; drawing did not mutate the match." : motionTourTest ? "Motion tour PASS: 12 pitch, hit, steal, fielding, throw, exchange and dugout frames." : dugoutTourTest ? "Dugout tour PASS: excavated floor, retaining walls, steps and benches rendered." : clubTourTest ? "Club tour PASS: 6 home/away series fixtures, 4 grounds and 12 field/uniform renders." : levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
             Exit(); return;
         }
         if (configuredTestFrame == renderedFrames) return;
         configuredTestFrame = renderedFrames;
+        if(staffTourTest){
+            var i=renderedFrames;playing=true;introActive=false;television=false;centerCamera=false;
+            scene.UniformCamera=false;scene.DugoutCamera=false;scene.ActionCamera=false;scene.StaffInspectionView=0;
+            playerDataVisible=i is 18 or 19;
+            match=i<8?new Match(7):StaffChecks.ChangeExample(i<14||i==18);
+            activePlay=i<8?null:match.LastEvent;
+            elapsed=i<8?0:new float[]{0,4,8,11,14,24}[(i-8)%6];
+            if(i<2)scene.SetDugoutView(i==0);
+            else if(i<8)scene.StaffInspectionView=i-1;
+            if(i is 18 or 19){elapsed=18;playerData.Opponent=false;playerData.Page=1;playerData.Selected=0;}
+            scene.SetFixture(match.Fixture);rosterInspectionState=System.Text.Json.JsonSerializer.Serialize(match.Capture());return;
+        }
         if(rosterTourTest)
         {
             playing=true;introActive=false;television=false;centerCamera=false;playerDataVisible=true;
@@ -331,7 +343,7 @@ public sealed partial class BaseballGame : Game
             scoreboard.Draw(batch, match, television ? scene.PhaseKey : null, activePlay, television ? Math.Max(0,scene.Seconds-1.2f) : (float)elapsed);
             clubs.Header(batch, match.Fixture);
             Box(12, 240, 330, 23, ink * .9f);
-            textRenderer.Draw(ui[introActive ? "introHeading" : television ? "tvLabel" : PlayMotion.IsExchange(activePlay,(float)elapsed) ? activePlay!.GameEnded ? "viewReturn" : "viewExchange" : scene.DugoutCamera ? scene.AwayDugout ? "viewAwayBench" : "viewHomeBench" : scene.UniformCamera ? "viewUniform" : centerCamera ? "viewCenter" : scene.ActionCamera && scene.VenueView == 0 ? "viewAction" : scene.VenueViewKey],
+            textRenderer.Draw(ui[activePlay?.Change is not null ? elapsed<8?"reliefVisit":elapsed<10?"reliefSummon":elapsed<14?"reliefArrive":"reliefReturn" : introActive ? "introHeading" : television ? "tvLabel" : PlayMotion.IsExchange(activePlay,(float)elapsed) ? activePlay!.GameEnded ? "viewReturn" : "viewExchange" : scene.DugoutCamera ? scene.AwayDugout ? "viewAwayBench" : "viewHomeBench" : scene.UniformCamera ? "viewUniform" : centerCamera ? "viewCenter" : scene.ActionCamera && scene.VenueView == 0 ? "viewAction" : scene.VenueViewKey],
                 new Rectangle(20,242,312,20),cream,12);
             if(scene.UniformCamera && !television)
             {
@@ -340,7 +352,7 @@ public sealed partial class BaseballGame : Game
                 var offense=bottom?f.Home:f.Away; var defense=bottom?f.Away:f.Home;
                 var slot=activePlay?.BatterSlot??match.BatterSlot;
                 Box(350,214,598,23,ink*.9f);
-                textRenderer.Draw(ui.Format("uniformInfo",ui[Clubs.Player(offense,slot).OccupationKey],ui[Clubs.Player(defense,8).OccupationKey]),
+                textRenderer.Draw(ui.Format("uniformInfo",ui[Clubs.Player(offense,match.PlayerIndex(offense.Id==f.Home.Id,slot,activePlay,(float)elapsed)).OccupationKey],ui[Clubs.Player(defense,8).OccupationKey]),
                     new Rectangle(358,216,582,20),cream,11);
             }
             playerData.Tabs(batch,playerDataVisible);
@@ -385,13 +397,13 @@ public sealed partial class BaseballGame : Game
 
     private void CaptureFrame()
     {
-        if(rosterTourTest)
+        if(rosterTourTest||staffTourTest)
         {
             if(rosterInspectionState!=System.Text.Json.JsonSerializer.Serialize(match.Capture()))
                 throw new InvalidOperationException("Player data rendering mutated the match.");
             if(captureDirectory is null)return;
             Directory.CreateDirectory(captureDirectory);
-            using var shot=File.Create(Path.Combine(captureDirectory,$"players-{renderedFrames:00}.png"));
+            using var shot=File.Create(Path.Combine(captureDirectory,$"{(staffTourTest?"staff":"players")}-{renderedFrames:00}.png"));
             canvas.SaveAsPng(shot,canvas.Width,canvas.Height);return;
         }
         if(watchTest)

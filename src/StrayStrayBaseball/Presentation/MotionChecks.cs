@@ -78,29 +78,43 @@ public static class MotionChecks
         var play=match.LastEvent!;
         var duration=PlayMotion.Duration(play);
         Dictionary<(int,int),Vector3>? previous=null;
+        Dictionary<(StaffRole,int),Vector3>? priorStaff=null;
         for(var sample=0;sample<=120;sample++)
         {
             var age=sample*duration/120;
             var frame=PlayMotion.Sample(match,play,age);
             if(!float.IsFinite(frame.Ball.LengthSquared()))throw new InvalidOperationException("Nonfinite ball position.");
-            if(frame.Actors.Count!=18 || frame.Actors.Select(a=>(a.Club.Id,a.Slot)).Distinct().Count()!=18)
+            if(frame.Actors.Count!=22 || frame.Actors.Select(a=>(a.Club.Id,a.PlayerIndex)).Distinct().Count()!=22)
                 throw new InvalidOperationException("Actors were lost or duplicated.");
-            var positions=frame.Actors.ToDictionary(a=>(a.Club.Id,a.Slot),a=>a.Position);
+            var positions=frame.Actors.ToDictionary(a=>(a.Club.Id,a.PlayerIndex),a=>a.Position);
             foreach(var p in positions.Values)
                 if(!float.IsFinite(p.LengthSquared()))throw new InvalidOperationException("Nonfinite actor position.");
             if(previous is not null)
                 foreach(var (key,p) in positions)
                     if(Vector3.Distance(p,previous[key])/(duration/120)>60)
                         throw new InvalidOperationException($"Actor teleported during {play.Kind}: {key} at {age}.");
-            previous=positions;samples++;
+            var staff=frame.Staff??throw new InvalidOperationException("Missing officials/coaches.");
+            if(staff.Count!=12)throw new InvalidOperationException("Wrong staff count.");
+            var staffPositions=staff.ToDictionary(a=>(a.Role,a.Club?.Id??-1),a=>a.Position);
+            foreach(var (key,p) in staffPositions){
+                if(p.Y<-.35f&&!Dugouts.Contains(p.X,p.Z))throw new InvalidOperationException("Staff moved below solid ground.");
+                if(priorStaff is not null&&Vector3.Distance(p,priorStaff[key])/(duration/120)>60)
+                    throw new InvalidOperationException("A coach or manager teleported.");
+            }
+            priorStaff=staffPositions;previous=positions;samples++;
         }
         var end=PlayMotion.Sample(match,play,duration);
         var ready=PlayMotion.Sample(match,null,0);
         foreach(var actor in end.Actors)
         {
-            var expected=ready.Actors.Single(a=>a.Club.Id==actor.Club.Id&&a.Slot==actor.Slot);
+            var expected=ready.Actors.Single(a=>a.Club.Id==actor.Club.Id&&a.PlayerIndex==actor.PlayerIndex);
             if(Vector3.Distance(actor.Position,expected.Position)>.01f)
                 throw new InvalidOperationException($"Motion did not reconcile with match state: {play.Kind}, {actor.Club.Id}/{actor.Slot}, {actor.Position} vs {expected.Position}.");
+        }
+        foreach(var actor in end.Staff!){
+            var expected=ready.Staff!.Single(a=>a.Role==actor.Role&&a.Club?.Id==actor.Club?.Id);
+            if(Vector3.Distance(actor.Position,expected.Position)>.01f)
+                throw new InvalidOperationException("Staff did not return to the next formation.");
         }
         if(play.Kind is PlayKind.Steal or PlayKind.CaughtStealing)
         {

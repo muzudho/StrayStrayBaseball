@@ -17,7 +17,7 @@ public sealed partial class BaseballGame
     private string? channelSession;
     private string saveMessage="";
     public int ChannelExitCode {get;private set;}
-    private bool InspectionMode=>smokeTest||homeRunTest||introTest||resizeTest||levelTourTest||clubTourTest||dugoutTourTest||motionTourTest||rosterTourTest;
+    private bool InspectionMode=>smokeTest||homeRunTest||introTest||resizeTest||levelTourTest||clubTourTest||dugoutTourTest||motionTourTest||rosterTourTest||staffTourTest;
     public void ConfigureRuntime(string[] args)
     {
         string? Value(string flag)
@@ -170,7 +170,7 @@ public sealed partial class BaseballGame
         }
         else if(television){progress=scene.Seconds/HomeRunFlight.Duration;label=ui["timerBroadcast"];}
         else if(playing&&activePlay is not null)
-        {progress=(float)elapsed/PlayMotion.Duration(activePlay);label=ui[PlayMotion.IsExchange(activePlay,(float)elapsed)?"timerExchange":"timerPlay"];}
+        {progress=(float)elapsed/PlayMotion.Duration(activePlay);label=ui[activePlay.Change is not null?"timerPitchChange":PlayMotion.IsExchange(activePlay,(float)elapsed)?"timerExchange":"timerPlay"];}
         else if(playing&&match.Finished)
         {progress=(float)(resultsAge/ResultsWaitSeconds);label=autoWatching?ui.Format("timerNext",Math.Max(0,(int)Math.Ceiling(ResultsWaitSeconds-resultsAge))):ui["finished"];}
         else if(playing){progress=(float)elapsed/PlayMotion.PitchSeconds;label=ui["timerPitch"];}

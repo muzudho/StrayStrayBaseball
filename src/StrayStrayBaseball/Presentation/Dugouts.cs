@@ -8,7 +8,7 @@ internal static class Dugouts
     public const float NearZ = 3, FarZ = -17;
     public static Vector3 Gate(bool home) => new(home ? 26 : -26, 0, 6);
     public static Vector3 StairBottom(bool home) => new(home ? 26 : -26, FloorY, -.5f);
-    public static Vector3 Bench(bool home,int slot) => new(home ? 28.5f : -28.5f, FloorY, -14.8f+slot*1.65f);
+    public static Vector3 Bench(bool home,int slot) => new(home ? 28.5f : -28.5f, FloorY, -14.8f+slot*1.3f);
     public static bool Contains(float x,float z) => MathF.Abs(x)>22 && MathF.Abs(x)<30 && z>FarZ && z<NearZ;
 
     // Clip away the actual terrain, rather than covering a flat ground plane with a dark box.
@@ -81,6 +81,10 @@ internal static class Dugouts
             mesh.Box(new(sign*21.6f,1.55f,-7),new(.18f,.28f,20),host.Accent);
             mesh.Box(new(sign*29.6f,.3f,-7),new(.2f,1.7f,20),primary);
             mesh.Box(new(sign*29.45f,.55f,-7),new(.1f,.22f,5),DuskPalette.Amber);
+            // Staff sit on the inner bench; the central stair aisle remains open.
+            mesh.Box(new(sign*24.1f,FloorY+.4f,-7),new(.9f,.16f,13.8f),new(206,167,115));
+            foreach(var z in new[]{-12f,-2f})mesh.Box(new(sign*24.1f,FloorY+.18f,z),new(.35f,.36f,.4f),primary);
+            mesh.Box(new(sign*23.2f,FloorY+.72f,-8.3f),new(1.1f,.10f,1.2f),new(234,219,184));
             // Small equipment shelf and drink crate, without obstructing the stairs.
             mesh.Box(new(sign*23.3f,FloorY+.35f,-15.6f),new(1.5f,.7f,1.5f),host.Accent);
             mesh.Box(new(sign*23.3f,FloorY+.78f,-15.6f),new(1.2f,.15f,1.2f),new(239,222,181));

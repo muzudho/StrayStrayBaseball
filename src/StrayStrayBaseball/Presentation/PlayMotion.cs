@@ -4,8 +4,8 @@ namespace StrayStrayBaseball.Presentation;
 
 internal readonly record struct PlayerPose(float Gait=0,float Speed=0,float Throw=0,float Swing=0,
     float Catch=0,float Sit=0,bool Batting=false);
-internal sealed record ActorFrame(Club Club,bool Home,int Slot,Vector3 Position,float Facing,PlayerPose Pose,bool Glove);
-internal sealed record MotionFrame(IReadOnlyList<ActorFrame> Actors,Vector3 Ball,Vector3 BatPosition,float BatFacing,float Swing);
+internal sealed record ActorFrame(Club Club,bool Home,int Slot,Vector3 Position,float Facing,PlayerPose Pose,bool Glove,int PlayerIndex=-1);
+internal sealed record MotionFrame(IReadOnlyList<ActorFrame> Actors,Vector3 Ball,Vector3 BatPosition,float BatFacing,float Swing,IReadOnlyList<StaffActor>? Staff=null);
 
 internal static class PlayMotion
 {
@@ -16,10 +16,10 @@ internal static class PlayMotion
         new(-10,0,-34),new(34,0,-70),new(0,0,-85),new(-34,0,-70),new(0,0,1.8f)];
     public static float ActionSeconds(PlayEvent p)=>p.Kind switch
     {
-        PlayKind.Single=>5.2f,PlayKind.Double=>7,PlayKind.HomeRun=>10,
+        PlayKind.PitchingChange=>24,PlayKind.Single=>5.2f,PlayKind.Double=>7,PlayKind.HomeRun=>10,
         PlayKind.FlyOut=>5.8f,PlayKind.Strikeout=>2.0f,_=>4.8f
     };
-    public static float Duration(PlayEvent p)=>ActionSeconds(p)+(p.HalfEnded?ExchangeSeconds:p.Kind==PlayKind.Steal?1.2f:4);
+    public static float Duration(PlayEvent p)=>p.Change is not null?24:ActionSeconds(p)+(p.HalfEnded?ExchangeSeconds:p.Kind==PlayKind.Steal?1.2f:4);
     public static bool IsExchange(PlayEvent? p,float age)=>p is {HalfEnded:true} && age>=ActionSeconds(p);
     public static int Fielder(PlayEvent p)=>p.Kind==PlayKind.GroundOut?(p.Number%2==0?3:4)
         :p.Kind==PlayKind.FlyOut?5+p.Number%3:p.Number%2==0?5:7;
@@ -87,6 +87,33 @@ internal static class PlayMotion
         home?-MathF.PI/2:MathF.PI/2,new(Sit:1),false);
 
     public static MotionFrame Sample(Match match,PlayEvent? play,float age)
+    {
+        var change=play?.Change;
+        var frame=SampleCore(match,change is null?play:null,change is null?age:0);
+        var actors=frame.Actors.Select(a=>a with{PlayerIndex=a.Slot==0
+            ? change is not null&&change.Home==a.Home?change.Outgoing:match.Pitcher(a.Home):a.Slot}).ToList();
+        foreach(var club in new[]{match.Fixture.Away,match.Fixture.Home}){
+            var home=club.Id==match.Fixture.Home.Id;
+            var pitcher=change is not null&&change.Home==home?change.Outgoing:match.Pitcher(home);
+            var reserves=new[]{0,9,10}.Where(i=>i!=pitcher).ToArray();
+            for(var i=0;i<reserves.Length;i++)
+                actors.Add(Bench(club,home,9+i) with{Position=Dugouts.Bench(home,reserves[i]),PlayerIndex=reserves[i]});
+        }
+        if(change is not null){
+            var home=change.Home;var club=home?match.Fixture.Home:match.Fixture.Away;
+            var outgoing=actors.FindIndex(a=>a.Club.Id==club.Id&&a.PlayerIndex==change.Outgoing);
+            var incoming=actors.FindIndex(a=>a.Club.Id==club.Id&&a.PlayerIndex==change.Incoming);
+            var old=Travel(club,home,0,ReturnPath(Fielders[0],home,change.Outgoing),Math.Clamp((age-14)/10,0,1),age,true,sitAtEnd:1);
+            actors[outgoing]=old with{PlayerIndex=change.Outgoing};
+            var staging=Fielders[0]+new Vector3(1.6f,0,.3f);
+            var next=Travel(club,home,actors[incoming].Slot,ExitPath(home,change.Incoming,staging),Math.Clamp((age-10)/4,0,1),age,true,sitAtStart:1);
+            if(age>=14)next=next with{Position=Vector3.Lerp(staging,Fielders[0],Math.Clamp((age-14)/2,0,1)),Facing=0,Pose=new(Gait:age*10,Speed:age<16?1:0,Throw:Math.Clamp((age-20)/4,0,1))};
+            actors[incoming]=next with{PlayerIndex=change.Incoming};
+            frame=frame with{Ball=new(0,-3,0),Swing=0};
+        }
+        return frame with{Actors=actors,Staff=StaffMotion.Sample(match,play,age)};
+    }
+    private static MotionFrame SampleCore(Match match,PlayEvent? play,float age)
     {
         var fixture=match.Fixture;
         if(match.Finished && play is null)

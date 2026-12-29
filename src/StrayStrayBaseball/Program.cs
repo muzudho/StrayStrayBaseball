@@ -37,6 +37,7 @@ if (args.Contains("--trajectory-test"))
     Console.WriteLine("Trajectory PASS: 1121 timeline samples; camera framing, fence clearance and spectator-seat landing.");
     return;
 }
+if (args.Contains("--staff-test")) { StaffChecks.Run(); return; }
 if (args.Contains("--player-data-test")) { PlayerDataChecks.Run(); return; }
 if (args.Contains("--save-test")) { SaveChecks.Run(); return; }
 if (args.Contains("--motion-test")) { MotionChecks.Run(); return; }
@@ -47,7 +48,7 @@ if (args.Contains("--scoreboard-test")) { ScoreboardChecks.Run(); return; }
 if (args.Contains("--layout-test")) { LayoutChecks.Run(); return; }
 var captureIndex = Array.IndexOf(args, "--capture");
 var captureDirectory = captureIndex >= 0 && captureIndex + 1 < args.Length ? args[captureIndex + 1] : null;
-using var game = new BaseballGame(args.Contains("--smoke-test"), captureDirectory, args.Contains("--home-run-test"), args.Contains("--intro-test"), args.Contains("--resize-test"), args.Contains("--level-tour-test"), args.Contains("--club-tour-test"), args.Contains("--dugout-tour-test"), args.Contains("--motion-tour-test"), args.Contains("--roster-tour-test"));
+using var game = new BaseballGame(args.Contains("--smoke-test"), captureDirectory, args.Contains("--home-run-test"), args.Contains("--intro-test"), args.Contains("--resize-test"), args.Contains("--level-tour-test"), args.Contains("--club-tour-test"), args.Contains("--dugout-tour-test"), args.Contains("--motion-tour-test"), args.Contains("--roster-tour-test"),args.Contains("--staff-tour-test"));
 game.ConfigureRuntime(args);
 game.Run();
 Environment.ExitCode=game.ChannelExitCode;

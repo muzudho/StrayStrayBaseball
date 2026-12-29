@@ -1,12 +1,12 @@
 using StrayStrayBaseball.Persistence;
 namespace StrayStrayBaseball;
 
-public enum PlayKind { GroundOut, FlyOut, Strikeout, Single, Double, HomeRun, Steal, CaughtStealing }
+public enum PlayKind { GroundOut, FlyOut, Strikeout, Single, Double, HomeRun, Steal, CaughtStealing, PitchingChange }
 // Bases in a movement: 0=home/batter, 1..3=bases, 4=run scored.
 public sealed record RunnerMove(int Slot,int From,int To,bool Out=false);
 public sealed record PlayEvent(int Number,PlayKind Kind,bool BattingHome,int Inning,int OutsBefore,
     int BatterSlot,int[] BeforeRunners,int[] AfterRunners,IReadOnlyList<RunnerMove> Movements,
-    bool HalfEnded,bool GameEnded,int AwayScoreBefore,int HomeScoreBefore);
+    bool HalfEnded,bool GameEnded,int AwayScoreBefore,int HomeScoreBefore,PitchingChange? Change=null);
 
 // Simplified rules model. It emits independent play snapshots for presentation to replay.
 public sealed class Match(int seed, Fixture? fixture = null)
@@ -14,15 +14,20 @@ public sealed class Match(int seed, Fixture? fixture = null)
     public Fixture Fixture { get; } = fixture ?? SeriesSchedule.At(0);
     private readonly MatchRandom random = new(unchecked((uint)seed));
     private int homeBatter,awayBatter,playNumber;
-    private readonly PlayerStats[] homeStats=Enumerable.Range(0,9).Select(_=>new PlayerStats()).ToArray();
-    private readonly PlayerStats[] awayStats=Enumerable.Range(0,9).Select(_=>new PlayerStats()).ToArray();
+    private readonly PlayerStats[] homeStats=Enumerable.Range(0,PlayerDirectory.Count).Select(_=>new PlayerStats()).ToArray();
+    private readonly PlayerStats[] awayStats=Enumerable.Range(0,PlayerDirectory.Count).Select(_=>new PlayerStats()).ToArray();
     private int statsSince,baselineHome,baselineAway;
+    private int homePitcher,awayPitcher;
+    public int Pitcher(bool home)=>home?homePitcher:awayPitcher;
+    public int PlayerIndex(bool home,int slot,PlayEvent? play=null,float age=float.MaxValue)=>slot!=0?slot:
+        play?.Change is {} c && c.Home==home && age<14 ? c.Outgoing : Pitcher(home);
+    public PlayerStats IndividualStatistics(bool home,int player)=>(home?homeStats:awayStats)[player];
     public bool PartialStatistics=>statsSince>0;
-    public PlayerStats Statistics(bool home,int slot)=>(home?homeStats:awayStats)[slot];
+    public PlayerStats Statistics(bool home,int slot)=>IndividualStatistics(home,PlayerIndex(home,slot));
     public PlayerStats VisibleStatistics(bool home,int slot,PlayEvent? play,float age)
     {
-        var value=Statistics(home,slot);
-        if(play is null || play.Number<=statsSince || play.BattingHome!=home ||
+        var value=IndividualStatistics(home,PlayerIndex(home,slot,play,age));
+        if(play is null || play.Change is not null || play.Number<=statsSince || play.BattingHome!=home ||
             age>=Presentation.PlayMotion.ActionSeconds(play))return value;
         var plate=play.Kind is not (PlayKind.Steal or PlayKind.CaughtStealing)&&play.BatterSlot==slot?1:0;
         var hit=plate==1&&play.Kind is PlayKind.Single or PlayKind.Double or PlayKind.HomeRun?1:0;
@@ -51,7 +56,7 @@ public sealed class Match(int seed, Fixture? fixture = null)
     public MatchState Capture()=>new(random.State,1,Inning,Bottom,Outs,HomeScore,AwayScore,
         (int[])HomeInnings.Clone(),(int[])AwayInnings.Clone(),(int[])BaseRunners.Clone(),
         homeBatter,awayBatter,playNumber,Finished,FavorRookie,LastBattingHome,LastPlay,LastEvent,
-        new(statsSince,baselineHome,baselineAway,(PlayerStats[])homeStats.Clone(),(PlayerStats[])awayStats.Clone()));
+        new(statsSince,baselineHome,baselineAway,(PlayerStats[])homeStats.Clone(),(PlayerStats[])awayStats.Clone()),new(homePitcher,awayPitcher));
     public static Match Restore(MatchState state,Fixture fixture)
     {
         if(state.RandomVersion!=1 || state.RandomState==0 || state.Inning is <1 or >9 ||
@@ -74,7 +79,11 @@ public sealed class Match(int seed, Fixture? fixture = null)
         result.Finished=state.Finished;result.FavorRookie=state.FavorRookie;
         result.LastBattingHome=state.LastBattingHome;result.LastPlay=state.LastPlay;
         result.LastEvent=state.LastEvent;
-        if(!new[]{"PLAY BALL","OUT","SINGLE","DOUBLE","HOME RUN","STEAL","CAUGHT STEALING","FULL TIME"}.Contains(state.LastPlay))
+        var pitchers=state.Pitchers??new PitcherState();
+        if(!new[]{0,9,10}.Contains(pitchers.Home)||!new[]{0,9,10}.Contains(pitchers.Away))
+            throw new InvalidDataException("Invalid pitcher identity.");
+        result.homePitcher=pitchers.Home;result.awayPitcher=pitchers.Away;
+        if(!new[]{"PLAY BALL","OUT","SINGLE","DOUBLE","HOME RUN","STEAL","CAUGHT STEALING","FULL TIME","PITCHING CHANGE"}.Contains(state.LastPlay))
             throw new InvalidDataException("Unknown saved play.");
         if(state.LastEvent is {} p)
         {
@@ -85,11 +94,17 @@ public sealed class Match(int seed, Fixture? fixture = null)
                 p.Movements.Any(m=>m.Slot is <0 or >8 || m.From is <0 or >3 || m.To<m.From || m.To>4) ||
                 p.AwayScoreBefore<0 || p.HomeScoreBefore<0 || p.AwayScoreBefore>state.AwayScore || p.HomeScoreBefore>state.HomeScore)
                 throw new InvalidDataException("Invalid saved animation event.");
+            if(p.Kind==PlayKind.PitchingChange){
+                var c=p.Change;
+                if(c is null || c.Home==p.BattingHome || c.Incoming!=(c.Outgoing==0?9:c.Outgoing==9?10:-1) ||
+                    result.Pitcher(c.Home)!=c.Incoming || p.Movements.Count!=0 || p.HalfEnded || p.GameEnded)
+                    throw new InvalidDataException("Invalid pitching change.");
+            }else if(p.Change is not null)throw new InvalidDataException("Unexpected pitching change metadata.");
         }
         else if(state.PlayNumber!=0)throw new InvalidDataException("Missing saved play.");
         if(state.Statistics is {} stats)
         {
-            if(stats.Home?.Length!=9||stats.Away?.Length!=9||stats.SincePlayNumber<0||stats.SincePlayNumber>state.PlayNumber||
+            if(stats.Home is null||stats.Away is null||!new[]{9,PlayerDirectory.Count}.Contains(stats.Home.Length)||stats.Away.Length!=stats.Home.Length||stats.SincePlayNumber<0||stats.SincePlayNumber>state.PlayNumber||
                 stats.BaselineHomeScore<0||stats.BaselineAwayScore<0||
                 stats.Home.Concat(stats.Away).Any(p=>p is null||p.PlateAppearances<0||p.Hits<0||p.Hits>p.PlateAppearances||p.Runs<0||p.Steals<0)||
                 stats.Home.Sum(p=>(long)p.Runs)+stats.BaselineHomeScore!=state.HomeScore||
@@ -104,6 +119,11 @@ public sealed class Match(int seed, Fixture? fixture = null)
     public void Advance()
     {
         if(Finished)return;
+        var defendingHome=!Bottom;
+        var pitcher=Pitcher(defendingHome);
+        if(Outs==0 && !Bases.Any(b=>b) && (pitcher==0&&Inning>=4 || pitcher==9&&Inning>=7)){
+            ChangePitcher(defendingHome);return;
+        }
         if(StealableBase>=0 && random.NextDouble()<.13)
         {
             Resolve(random.NextDouble()<.76?PlayKind.Steal:PlayKind.CaughtStealing);return;
@@ -119,9 +139,19 @@ public sealed class Match(int seed, Fixture? fixture = null)
     internal void ResolveForCheck(PlayKind kind)
     {
         if(Finished)throw new InvalidOperationException("Cannot resolve a finished match.");
+        if(kind==PlayKind.PitchingChange){ChangePitcher(!Bottom);return;}
         if((kind is PlayKind.Steal or PlayKind.CaughtStealing) && StealableBase<0)
             throw new InvalidOperationException("No legal runner can steal.");
         Resolve(kind);
+    }
+    private void ChangePitcher(bool home)
+    {
+        var outgoing=Pitcher(home);var incoming=outgoing==0?9:outgoing==9?10:-1;
+        if(incoming<0 || Bases.Any(b=>b))throw new InvalidOperationException("No available relief pitcher or runners remain.");
+        if(home)homePitcher=incoming;else awayPitcher=incoming;
+        LastPlay="PITCHING CHANGE";LastBattingHome=Bottom;
+        LastEvent=new(++playNumber,PlayKind.PitchingChange,Bottom,Inning,Outs,BatterSlot,
+            (int[])BaseRunners.Clone(),(int[])BaseRunners.Clone(),[],false,false,AwayScore,HomeScore,new(home,outgoing,incoming));
     }
     private void Resolve(PlayKind kind)
     {
@@ -171,13 +201,13 @@ public sealed class Match(int seed, Fixture? fixture = null)
         var lines=battingHome?homeStats:awayStats;
         if(kind is not (PlayKind.Steal or PlayKind.CaughtStealing))
         {
-            var line=lines[batter];
-            lines[batter]=line with{PlateAppearances=line.PlateAppearances+1,
+            var player=PlayerIndex(battingHome,batter);var line=lines[player];
+            lines[player]=line with{PlateAppearances=line.PlateAppearances+1,
                 Hits=line.Hits+(kind is PlayKind.Single or PlayKind.Double or PlayKind.HomeRun?1:0)};
         }
         foreach(var movement in movements)
-            if(movement.To==4&&!movement.Out){var line=lines[movement.Slot];lines[movement.Slot]=line with{Runs=line.Runs+1};}
-        if(kind==PlayKind.Steal){var slot=movements[0].Slot;var line=lines[slot];lines[slot]=line with{Steals=line.Steals+1};}
+            if(movement.To==4&&!movement.Out){var player=PlayerIndex(battingHome,movement.Slot);var line=lines[player];lines[player]=line with{Runs=line.Runs+1};}
+        if(kind==PlayKind.Steal){var slot=PlayerIndex(battingHome,movements[0].Slot);var line=lines[slot];lines[slot]=line with{Steals=line.Steals+1};}
         if(battingHome){HomeScore+=runs;HomeInnings[inning-1]+=runs;}
         else{AwayScore+=runs;AwayInnings[inning-1]+=runs;}
         for(var i=0;i<3;i++)Bases[i]=BaseRunners[i]>=0;

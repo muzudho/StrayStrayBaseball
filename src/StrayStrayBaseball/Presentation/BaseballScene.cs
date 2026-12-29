@@ -10,7 +10,9 @@ public sealed class BaseballScene : IDisposable
     private VertexBuffer stadium;
     private readonly VertexBuffer sphere, bat, sky;
     private readonly UniformPlayer players;
+    private readonly StaffFigures staff;
     private Fixture fixture = SeriesSchedule.At(0);
+    internal int StaffInspectionView {get;set;}
     public bool UniformCamera { get; set; }
     public bool DugoutCamera { get; set; }
     public bool ActionCamera { get; set; }
@@ -60,7 +62,7 @@ public sealed class BaseballScene : IDisposable
         var batMesh = new WorldMesh();
         batMesh.Box(new(0, 0, 0), new(.12f, 1.3f, .12f), new Color(230, 173, 94));
         bat = Buffer(batMesh);
-        players = new UniformPlayer(device);
+        players = new UniformPlayer(device);staff=new StaffFigures(device);
     }
 
     public void Reset() { Seconds = 0; Paused = false; }
@@ -110,13 +112,26 @@ public sealed class BaseballScene : IDisposable
             }
             else camera = (target + new Vector3(22,14,31), target, 48);
         }
+        if(play?.Change is {} change && !centerCamera && !DugoutCamera){
+            var manager=frame.Staff!.Single(a=>a.Role==StaffRole.Manager&&a.Home==change.Home);
+            var target=manager.Position+Vector3.Up;
+            camera=cycle<8||cycle>14?(target+new Vector3(11,5,12),target,38):(new(8,4,-9),new(-.5f,1,-18),32);
+        }
         if (UniformCamera) camera = (new(-4.2f, 2.7f, 5.8f), new(-.35f, 1.0f, .7f), 38);
         if (DugoutCamera)
         {
             var side=AwayDugout?-1:1;
             camera = (new(side*14, 2.7f, 10), new(side*26, -.6f, -7), 30);
         }
-        DrawWorld(camera, frame.Ball, frame.Swing, frame, play is null || cycle < .5f, !PlayMotion.IsExchange(play, cycle) && (!match.Finished || play is not null));
+        if(StaffInspectionView!=0)camera=StaffInspectionView switch{
+            1=>(new(6,3.2f,9),new(0,1,2.5f),38),
+            2=>(new(31,4,-6),new(23,1,-16),42),
+            3=>(new(12,5,-34),new(3,1,-43),42),
+            4=>(new(-31,4,-7),new(-23,1,-16),42),
+            5=>(new(34,4,-12),new(25,1,-20),38),
+            _=>(new(-34,4,-12),new(-25,1,-20),38)
+        };
+        DrawWorld(camera, frame.Ball, frame.Swing, frame, play?.Change is null && (play is null || cycle < .5f), play?.Change is null && !PlayMotion.IsExchange(play, cycle) && (!match.Finished || play is not null));
     }
 
     public void DrawHomeRun(Match? match = null)
@@ -144,8 +159,9 @@ public sealed class BaseballScene : IDisposable
         effect.FogEnabled = true;
         Render(stadium, Matrix.Identity);
         foreach(var actor in frame.Actors)
-            players.Draw(actor.Club,actor.Home,actor.Slot+1,Clubs.Player(actor.Club,actor.Slot),
+            players.Draw(actor.Club,actor.Home,actor.PlayerIndex+1,Clubs.Player(actor.Club,actor.PlayerIndex),
                 actor.Position,actor.Facing,effect.View,effect.Projection,actor.Glove,actor.Pose);
+        foreach(var person in frame.Staff??[])staff.Draw(person,effect.View,effect.Projection);
         if(showBat)
             Render(bat, Matrix.CreateRotationZ(MathHelper.Lerp(-.25f, 1.7f, swing)) *
                 Matrix.CreateRotationY(MathHelper.Lerp(-.8f, 1.2f, swing) + frame.BatFacing) *
@@ -191,6 +207,10 @@ public sealed class BaseballScene : IDisposable
         mesh.Line(new(-78, .06f, -78), home, .17f, chalk);
         mesh.Line(home, new(78, .06f, -78), .17f, chalk);
         mesh.Line(first, second, .12f, chalk); mesh.Line(second, third, .12f, chalk);
+        foreach(var side in new[]{-1,1}){
+            Vector3 a=new(side*24.2f,.065f,-16),b=new(side*27.2f,.065f,-16),c=new(side*27.2f,.065f,-22.5f),d=new(side*24.2f,.065f,-22.5f);
+            mesh.Line(a,b,.10f,chalk);mesh.Line(b,c,.10f,chalk);mesh.Line(c,d,.10f,chalk);mesh.Line(d,a,.10f,chalk);
+        }
         foreach (var location in new[] { first, second, third }) mesh.Box(location + Vector3.Up * .07f, new(.62f, .13f, .62f), chalk);
         mesh.Triangle(new(-.35f, .08f, -.2f), new(.35f, .08f, -.2f), new(.35f, .08f, .15f), chalk);
         mesh.Triangle(new(-.35f, .08f, -.2f), new(.35f, .08f, .15f), new(-.35f, .08f, .15f), chalk);
@@ -224,6 +244,6 @@ public sealed class BaseballScene : IDisposable
         return mesh;
     }
     private static Vector3 Polar(float radius, float angle, float y) => new(MathF.Sin(angle) * radius, y, -MathF.Cos(angle) * radius);
-    public void Dispose() { stadium.Dispose(); sphere.Dispose(); bat.Dispose(); players.Dispose(); sky.Dispose(); effect.Dispose(); }
+    public void Dispose() { stadium.Dispose(); sphere.Dispose(); bat.Dispose(); players.Dispose(); staff.Dispose(); sky.Dispose(); effect.Dispose(); }
 
 }

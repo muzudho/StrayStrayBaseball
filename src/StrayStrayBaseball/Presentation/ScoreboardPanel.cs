@@ -43,6 +43,6 @@ public sealed class ScoreboardPanel(Texture2D pixel, JapaneseTextRenderer text, 
         Label(homeScore.ToString(), 500, 33, 54, 17, 13, cream);
         var status = finished ? ui["FULL TIME"] : ui.Format("boardStatus", inningNow, ui[bottomNow ? "bottom" : "top"], outsNow);
         Label(status, 556, 7, 384, 21, 16, cream);
-        Label(broadcastPhase is not null ? ui[broadcastPhase] : pending ? ui["playPending"] : ui[match.LastPlay], 556, 30, 384, 20, 14, gold);
+        Label(play?.Change is {} c ? ui.Format("reliefBoard",c.Outgoing+1,c.Incoming+1) : broadcastPhase is not null ? ui[broadcastPhase] : pending ? ui["playPending"] : ui[match.LastPlay], 556, 30, 384, 20, 14, gold);
     }
 }

@@ -8,10 +8,12 @@ public static class PlayerDataView
 {
     public static LivePlayerRow Row(Match match,Club club,int slot,PlayEvent? play,float age)
     {
-        var profile=PlayerDirectory.Get(club,slot);var home=club.Id==match.Fixture.Home.Id;
+        var home=club.Id==match.Fixture.Home.Id;
+        var profile=PlayerDirectory.Get(club,match.PlayerIndex(home,slot,play,age)) with{BattingOrder=slot+1};
         var bottom=play?.BattingHome??match.Bottom;var offense=bottom?match.Fixture.Home:match.Fixture.Away;
         var state="rowBench";
-        if(match.Finished&&play is null)state="rowFinished";
+        if(play?.Change is {} change)state=slot==0&&home==change.Home?"rowPitchChange":slot==match.BatterSlot&&home==play.BattingHome?"rowWaiting":"rowFielding";
+        else if(match.Finished&&play is null)state="rowFinished";
         else if(PlayMotion.IsExchange(play,age))state=play!.GameEnded?"rowReturning":"rowChanging";
         else if(club.Id!=offense.Id)state=slot==0&&play is null?"rowPitching":"rowFielding";
         else if(play is null)
@@ -102,7 +104,7 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
     private void DrawDetail(SpriteBatch batch,Match match,Club club,PlayEvent? play,float age)
     {
         var row=PlayerDataView.Row(match,club,Selected,play,age);
-        var body=Clubs.Player(club,Selected);
+        var body=Clubs.Player(club,match.PlayerIndex(club.Id==match.Fixture.Home.Id,Selected,play,age));
         text.Draw($"#{row.Profile.Number:00}  {ui[row.Profile.NameKey]}",new(16,359,430,27),Mint,19);
         text.Draw(ui[match.PartialStatistics?"detailPartial":"detailCurrent"],new(490,359,448,22),new(255,211,142),12);
         var fields=new (string Key,string Value)[]{
