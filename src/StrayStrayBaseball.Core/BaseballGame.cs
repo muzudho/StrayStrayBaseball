@@ -24,6 +24,7 @@ public sealed partial class BaseballGame : Game
     private LiveLeague? live;
     private (int Event,int Play) lastLiveHomer;
     private LeagueBrowserPanel browser=null!;
+    private ClubDataPanel clubData=null!;
     private LowerView browserView=LowerView.Owner;
     private void SelectLower(LowerView choice){browserView=choice;standingsVisible=choice==LowerView.Standings;playerDataVisible=choice==LowerView.Players;}
     private LowerView CurrentLowerView=>standingsVisible?LowerView.Standings:playerDataVisible?LowerView.Players:browserView;
@@ -84,7 +85,7 @@ public sealed partial class BaseballGame : Game
         scoreboard = new ScoreboardPanel(pixel, textRenderer, ui, clubs);
         playerData=new PlayerDataPanel(pixel,textRenderer,ui,clubs);
         standings=new StandingsPanel(pixel,textRenderer,ui,clubs);
-        lowerViews=new LowerViewSelector(pixel,textRenderer,ui);browser=new LeagueBrowserPanel(pixel,textRenderer,ui);
+        lowerViews=new LowerViewSelector(pixel,textRenderer,ui);browser=new LeagueBrowserPanel(pixel,textRenderer,ui);clubData=new ClubDataPanel(pixel,textRenderer,ui,clubs);
         InitializePersistence();
     }
 
@@ -137,6 +138,7 @@ public sealed partial class BaseballGame : Game
                 if(lowerViews.Click(point,CurrentLowerView,out var choice)){
                     SelectLower(choice);viewClick=true;
                 }
+                else if(CurrentLowerView==LowerView.ClubData)viewClick=clubData.Click(point);
                 else if(CurrentLowerView is LowerView.Stadiums or LowerView.LiveGames)viewClick=browser.Click(point,CurrentLowerView==LowerView.Stadiums,live);
                 else if(playerDataVisible)viewClick=playerData.Click(point);
             }
@@ -144,6 +146,10 @@ public sealed partial class BaseballGame : Game
         }
         if(!menuWasOpen && (CurrentLowerView is LowerView.Stadiums or LowerView.LiveGames)){
             if(Press(Keys.Up))browser.Move(-1,CurrentLowerView==LowerView.Stadiums,live);if(Press(Keys.Down))browser.Move(1,CurrentLowerView==LowerView.Stadiums,live);
+        }
+        if(!menuWasOpen&&CurrentLowerView==LowerView.ClubData){
+            if(Press(Keys.T))clubData.CycleClub();if(Press(Keys.Left))clubData.MoveGroup(-1);if(Press(Keys.Right))clubData.MoveGroup(1);
+            if(Press(Keys.Up))clubData.Move(-1);if(Press(Keys.Down))clubData.Move(1);
         }
         if(playerData.TakeRequest() is {} request){
             playerData.MessageKey=schedule.AssignStarter(request.Club,request.Position,request.Member)?"reserveRegistered":"reserveAlreadyAssigned";TrySave();
@@ -247,18 +253,29 @@ public sealed partial class BaseballGame : Game
 
     private void ConfigureInspection()
     {
-        var count = leagueTourTest ? 31 : staffTourTest ? 20 : rosterTourTest ? 12 : motionTourTest ? 12 : dugoutTourTest ? 1 : clubTourTest ? 12 : levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
+        var count = leagueTourTest ? 44 : staffTourTest ? 20 : rosterTourTest ? 12 : motionTourTest ? 12 : dugoutTourTest ? 1 : clubTourTest ? 12 : levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
         if (renderedFrames >= count)
         {
             if (!leagueTourTest && !staffTourTest && !rosterTourTest && !motionTourTest && (match.Inning != 1 || match.Outs != 0 || match.HomeScore != 0 || match.AwayScore != 0))
                 throw new InvalidOperationException("Match advanced during the opening inspection.");
-            Console.WriteLine(leagueTourTest ? "League tour PASS: thirty-one league, live fixtures, stadium browser, neutral grounds, four daylight phases and supporters frames." : staffTourTest ? "Staff tour PASS: 20 bench, umpire, coach, home/away relief and live roster frames." : rosterTourTest ? "Player data tour PASS: twelve list/detail, own/opponent, hit/steal and exchange views; drawing did not mutate the match." : motionTourTest ? "Motion tour PASS: 12 pitch, hit, steal, fielding, throw, exchange and dugout frames." : dugoutTourTest ? "Dugout tour PASS: excavated floor, retaining walls, steps and benches rendered." : clubTourTest ? "Club tour PASS: 6 home/away series fixtures, 4 grounds and 12 field/uniform renders." : levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
+            Console.WriteLine(leagueTourTest ? "League tour PASS: forty-four league, club rosters, pitchers, fielders, interpreters, score header and venue frames." : staffTourTest ? "Staff tour PASS: 20 bench, umpire, coach, home/away relief and live roster frames." : rosterTourTest ? "Player data tour PASS: twelve list/detail, own/opponent, hit/steal and exchange views; drawing did not mutate the match." : motionTourTest ? "Motion tour PASS: 12 pitch, hit, steal, fielding, throw, exchange and dugout frames." : dugoutTourTest ? "Dugout tour PASS: excavated floor, retaining walls, steps and benches rendered." : clubTourTest ? "Club tour PASS: 6 home/away series fixtures, 4 grounds and 12 field/uniform renders." : levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
             Exit(); return;
         }
         if (configuredTestFrame == renderedFrames) return;
         configuredTestFrame = renderedFrames;
         if(leagueTourTest){
             var i=renderedFrames;playing=true;introActive=false;television=false;centerCamera=false;
+            if(i>=31){
+                lowerViews.Close();live=null;scene.UniformCamera=scene.DugoutCamera=scene.ActionCamera=scene.SupporterCamera=false;scene.StaffInspectionView=0;scene.PortraitMember=-1;
+                playerData.Source=0;playerData.Selected=0;playerData.SelectedPitcher=0;playerData.SelectedMember=0;
+                SelectLower(i<=34?LowerView.Players:i<=41?LowerView.ClubData:LowerView.Owner);
+                match=i<=34?StaffChecks.ChangeExample(true):new Match(7);activePlay=i<=34?match.LastEvent:null;elapsed=i<=34?18:0;
+                playerData.Page=i<=33?i-31:1;
+                if(i==34){match.Advance();activePlay=match.LastEvent;elapsed=PlayTiming.ActionSeconds(activePlay!)+.1;}
+                clubData.ClubId=i is 39 or 40?4:i==41?1:0;clubData.Group=i switch{36 or 38 or 39=>1,37 or 40 or 41=>2,_=>0};clubData.Selected=i==38?8:i is 37 or 40?5:0;
+                if(i==43){match.ResolveForCheck(PlayKind.HomeRun);activePlay=match.LastEvent;elapsed=PlayTiming.ActionSeconds(activePlay!)+1;}
+                scene.SetFixture(match.Fixture);rosterInspectionState=System.Text.Json.JsonSerializer.Serialize(match.Capture());return;
+            }
             if(i>=14){
                 lowerViews.Close();SelectLower(i<24?LowerView.Stadiums:LowerView.Owner);
                 scene.UniformCamera=scene.DugoutCamera=scene.ActionCamera=false;scene.SupporterCamera=i>=28;
@@ -278,9 +295,9 @@ public sealed partial class BaseballGame : Game
             else if(i==4){var state=schedule.Capture();var f=schedule.Current;var g=state.Games.Select(g=>g.Id==f.EventId?g with{Rainout=true}:g).ToArray();schedule.Restore(0,state with{Games=g});match=new Match(7,schedule.Current);}
             else match=new Match(7,schedule.Current);
             if(i is 5 or 6){playerData.Source=2;playerData.Page=i-5;}
-            if(i==7){playerData.Page=2;playerData.SelectedReserve=3;}
+            if(i==7){playerData.Page=4;playerData.SelectedReserve=3;}
             if(i is 8 or 9){schedule.AssignStarter(0,0,11);schedule.AssignStarter(0,1,12);schedule.AssignStarter(0,2,15);
-                match=new Match(7,Fixture.Default,schedule.StartingLineup(0));playerData.Page=1;playerData.Selected=i==8?1:2;scene.PortraitMember=i==8?12:15;}
+                match=new Match(7,Fixture.Default,schedule.StartingLineup(0));playerData.Page=3;playerData.Selected=i==8?1:2;scene.PortraitMember=i==8?12:15;}
             if(i is >=10 and <=12){var club=Clubs.All[i-6];match=new Match(7,new Fixture(Clubs.Moonstrays,club,1,1));scene.SetVenueView(0);}
             if(i==13)scene.SetDugoutView(true);
             if(i is 1 or 6 or 13)lowerViews.Open(CurrentLowerView);
@@ -295,7 +312,7 @@ public sealed partial class BaseballGame : Game
             elapsed=i<8?0:new float[]{0,4,8,11,14,24}[(i-8)%6];
             if(i<2)scene.SetDugoutView(i==0);
             else if(i<8)scene.StaffInspectionView=i-1;
-            if(i is 18 or 19){elapsed=18;playerData.Opponent=false;playerData.Page=1;playerData.Selected=0;}
+            if(i is 18 or 19){elapsed=18;playerData.Opponent=false;playerData.Page=3;playerData.Selected=0;}
             scene.SetFixture(match.Fixture);rosterInspectionState=System.Text.Json.JsonSerializer.Serialize(match.Capture());return;
         }
         if(rosterTourTest)
@@ -303,7 +320,7 @@ public sealed partial class BaseballGame : Game
             playing=true;introActive=false;television=false;centerCamera=false;playerDataVisible=true;
             scene.UniformCamera=false;scene.DugoutCamera=false;scene.ActionCamera=true;
             var i=renderedFrames;playerData.Opponent=i is 1 or 7 or 9 or 11;
-            playerData.Page=i>=8?1:0;
+            playerData.Page=i>=8?3:0;
             match=i switch {
                 2 or 3 or 8 or 9=>MotionChecks.Example(PlayKind.Single),
                 4 or 5 or 10 or 11=>MotionChecks.Example(PlayKind.Steal),
@@ -420,12 +437,13 @@ public sealed partial class BaseballGame : Game
         if (active)
         {
             if(CurrentLowerView is LowerView.Stadiums or LowerView.LiveGames)browser.Draw(batch,CurrentLowerView==LowerView.Stadiums,live);
+            else if(CurrentLowerView==LowerView.ClubData)clubData.Draw(batch);
             else if(standingsVisible)standings.Draw(batch,schedule);
             else if(playerDataVisible)playerData.Draw(batch,displayMatch,displayPlay,displayTelevision?Math.Max(0,scene.Seconds-1.2f):(float)displayAge,schedule);
             else if (introActive) story.Draw(batch, intro);
             else story.DrawMatch(batch, displayMatch, paused, displayTelevision, scene.Seconds, displayMatch.Finished && displayPlay is not null, displayPlay is not null && (displayTelevision ? scene.Seconds-1.2f : displayAge)<PlayMotion.ActionSeconds(displayPlay));
             scoreboard.Draw(batch, displayMatch, displayTelevision ? scene.PhaseKey : null, displayPlay, displayTelevision ? Math.Max(0,scene.Seconds-1.2f) : (float)displayAge);
-            clubs.Header(batch, displayMatch.Fixture);
+            if(ClubPresentation.ShowScoreHeader(displayMatch,displayPlay,(float)displayAge))clubs.Header(batch, displayMatch.Fixture);
             if(CurrentLowerView==LowerView.Stadiums){Box(12,66,520,25,ink*.9f);textRenderer.Draw(ui.Format("stadiumVisiting",ui[StadiumDirectory.All[browser.Stadium].NameKey]),new(20,68,505,22),cream,13);}
             Box(12, 240, 330, 23, ink * .9f);
             textRenderer.Draw(ui[displayPlay?.Change is not null ? displayAge<8?"reliefVisit":displayAge<10?"reliefSummon":displayAge<14?"reliefArrive":"reliefReturn" : introActive ? "introHeading" : displayTelevision ? "tvLabel" : PlayMotion.IsExchange(displayPlay,(float)displayAge) ? displayPlay!.GameEnded ? "viewReturn" : "viewExchange" : scene.DugoutCamera ? scene.AwayDugout ? "viewAwayBench" : "viewHomeBench" : scene.UniformCamera ? "viewUniform" : centerCamera ? "viewCenter" : scene.ActionCamera && scene.VenueView == 0 ? "viewAction" : scene.VenueViewKey],

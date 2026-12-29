@@ -31,7 +31,7 @@ public static class LayoutChecks
         }
         menu.Open(LowerView.Players);menu.Move(1);
         if(menu.Confirm()!=LowerView.Standings||menu.IsOpen)throw new InvalidOperationException("Keyboard selection did not commit.");
-        menu.Open(LowerView.LiveGames);menu.Move(1);
+        menu.Open(LowerView.ClubData);menu.Move(1);
         if(menu.Confirm()!=LowerView.Owner)throw new InvalidOperationException("Dropdown selection did not wrap.");
         menu.Open(LowerView.Players);
         if(!menu.Click(new(20,400),LowerView.Players,out var retained)||retained!=LowerView.Players||menu.IsOpen||menu.Click(new(20,400),LowerView.Players,out _))

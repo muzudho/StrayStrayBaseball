@@ -41,6 +41,9 @@ public sealed class ClubPresentation : IDisposable
         var w=(int)(source.Width*scale); var h=(int)(source.Height*scale);
         batch.Draw(logos[club.Id],new Rectangle(target.Center.X-w/2,target.Center.Y-h/2,w,h),source,Color.White);
     }
+    public static bool ShowScoreHeader(Match match,PlayEvent? play,float age)=>play is not null&&
+        (match.HomeScore>play.HomeScoreBefore||match.AwayScore>play.AwayScoreBefore)&&
+        age>=PlayTiming.ActionSeconds(play)&&age<PlayTiming.ActionSeconds(play)+4;
     public void Header(SpriteBatch batch, Fixture fixture)
     {
         var paper=new Color(255,240,212);

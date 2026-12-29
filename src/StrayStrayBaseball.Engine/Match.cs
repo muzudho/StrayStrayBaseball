@@ -13,6 +13,9 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
     private readonly int[] homeOrder=ValidateOrder(homeLineup),awayOrder=ValidateOrder(awayLineup);
     private readonly HashSet<int> usedHome=new(ValidateOrder(homeLineup)),usedAway=new(ValidateOrder(awayLineup));
     private int homeRelief,awayRelief;
+    private readonly List<int> homePitching=[],awayPitching=[];
+    public bool CompletePitchingHistory {get;private set;}=true;
+    public IReadOnlyList<int> PitchingOrder(bool home)=>(home?homePitching:awayPitching).ToArray();
     private static int[] ValidateOrder(int[]? order){var value=order??Enumerable.Range(0,9).ToArray();
         if(value.Length!=9||value.Any(i=>i<0||i>=PlayerDirectory.Count)||value.Distinct().Count()!=9)throw new InvalidDataException("Invalid starting lineup.");return (int[])value.Clone();}
     public IReadOnlyList<int> Lineup(bool home)=>(int[])(home?homeOrder:awayOrder).Clone();
@@ -54,7 +57,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
     public MatchState Capture()=>new(random.State,1,Inning,Bottom,Outs,HomeScore,AwayScore,
         (int[])HomeInnings.Clone(),(int[])AwayInnings.Clone(),(int[])BaseRunners.Clone(),
         homeBatter,awayBatter,playNumber,Finished,FavorRookie,LastBattingHome,LastPlay,LastEvent,
-        new(statsSince,baselineHome,baselineAway,(PlayerStats[])homeStats.Clone(),(PlayerStats[])awayStats.Clone()),new(Pitcher(true),Pitcher(false)),new((int[])homeOrder.Clone(),(int[])awayOrder.Clone(),usedHome.Order().ToArray(),usedAway.Order().ToArray(),homeRelief,awayRelief));
+        new(statsSince,baselineHome,baselineAway,(PlayerStats[])homeStats.Clone(),(PlayerStats[])awayStats.Clone()),new(Pitcher(true),Pitcher(false)),new((int[])homeOrder.Clone(),(int[])awayOrder.Clone(),usedHome.Order().ToArray(),usedAway.Order().ToArray(),homeRelief,awayRelief),new(homePitching.ToArray(),awayPitching.ToArray(),CompletePitchingHistory));
     public static Match Restore(MatchState state,Fixture fixture)
     {
         if(state.RandomVersion!=1 || state.RandomState==0 || state.Inning is <1 or >12 ||
@@ -94,6 +97,12 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
             result.homeRelief=pitchers.Home==0?0:pitchers.Home==9?1:2;result.awayRelief=pitchers.Away==0?0:pitchers.Away==9?1:2;
             result.usedHome.UnionWith(Enumerable.Range(0,pitchers.Home==0?9:pitchers.Home+1));result.usedAway.UnionWith(Enumerable.Range(0,pitchers.Away==0?9:pitchers.Away+1));
         }
+        if(state.Pitching is {} history){
+            if(history.Home is null||history.Away is null||history.Home.Length>PlayerDirectory.Count||history.Away.Length>PlayerDirectory.Count||
+                history.Home.Distinct().Count()!=history.Home.Length||history.Away.Distinct().Count()!=history.Away.Length||
+                history.Home.Any(i=>!result.usedHome.Contains(i))||history.Away.Any(i=>!result.usedAway.Contains(i)))throw new InvalidDataException("Invalid pitching history.");
+            result.homePitching.AddRange(history.Home);result.awayPitching.AddRange(history.Away);result.CompletePitchingHistory=history.Complete;
+        }else result.CompletePitchingHistory=state.PlayNumber==0&&!state.Finished;
         if(!new[]{"PLAY BALL","OUT","SINGLE","DOUBLE","HOME RUN","STEAL","CAUGHT STEALING","FULL TIME","PITCHING CHANGE"}.Contains(state.LastPlay))
             throw new InvalidDataException("Unknown saved play.");
         if(state.LastEvent is {} p)
@@ -172,6 +181,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
     }
     private void Resolve(PlayKind kind)
     {
+        var pitching=Bottom?awayPitching:homePitching;var pitcher=Pitcher(!Bottom);if(!pitching.Contains(pitcher))pitching.Add(pitcher);
         for(var i=0;i<3;i++)
         {
             if(!Bases[i])BaseRunners[i]=-1;

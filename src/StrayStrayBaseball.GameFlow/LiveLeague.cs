@@ -45,7 +45,7 @@ public sealed class LiveLeague
             // Migration keeps official results already recorded by older versions.
             var state=match.Capture();
             if(fixture.Processed&&!f.Rainout){var hi=new int[12];var ai=new int[12];hi[8]=fixture.HomeRuns;ai[8]=fixture.AwayRuns;
-                match=Match.Restore(state with{Inning=9,Bottom=true,Finished=true,HomeScore=fixture.HomeRuns,AwayScore=fixture.AwayRuns,HomeInnings=hi,AwayInnings=ai,Statistics=null},f);}
+                match=Match.Restore(state with{Inning=9,Bottom=true,Finished=true,HomeScore=fixture.HomeRuns,AwayScore=fixture.AwayRuns,HomeInnings=hi,AwayInnings=ai,Statistics=null,Pitching=null},f);}
             var entry=new LiveGame(match,false);
             if(ReferenceEquals(match,current)){entry.Play=play;entry.Age=age;}
             games.Add(entry);

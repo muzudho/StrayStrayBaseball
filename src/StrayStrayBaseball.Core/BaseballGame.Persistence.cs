@@ -64,7 +64,7 @@ public sealed partial class BaseballGame
     internal SessionSave CaptureSession()=>new(SaveStore.Schema,SaveStore.Product,schedule.CompletedGames,match.Capture(),
         autoWatching,paused,playing,matchStarted,introActive,intro.Age,activePlay is not null,elapsed,
         television,scene.Seconds,scene.Paused,titleAge,resultsAge,centerCamera,scene.UniformCamera,
-        scene.ActionCamera,scene.VenueView,scene.DugoutCamera?(scene.AwayDugout?2:1):0,DateTimeOffset.UtcNow,playerDataVisible,playerData.Opponent,playerData.Selected,playerData.Page,schedule.Capture(),playerData.Source,playerData.SelectedReserve,standingsVisible,live?.Capture(),(int)CurrentLowerView,browser.Stadium);
+        scene.ActionCamera,scene.VenueView,scene.DugoutCamera?(scene.AwayDugout?2:1):0,DateTimeOffset.UtcNow,playerDataVisible,playerData.Opponent,playerData.Selected,playerData.Page,schedule.Capture(),playerData.Source,playerData.SelectedReserve,standingsVisible,live?.Capture(),(int)CurrentLowerView,browser.Stadium,1,playerData.SelectedPitcher,playerData.SelectedMember,clubData.ClubId,clubData.Group,clubData.Selected);
     private void RestoreSession(SessionSave s)
     {
         SaveStore.Validate(s);schedule.Restore(s.CompletedGames,s.League);match=Match.Restore(s.Match,schedule.Current);
@@ -76,7 +76,9 @@ public sealed partial class BaseballGame
         scene.SetFixture(match.Fixture);scene.SetVenueView(s.VenueView);
         scene.UniformCamera=s.UniformCamera;scene.ActionCamera=s.ActionCamera;
         scene.DugoutCamera=false;if(s.DugoutView!=0)scene.SetDugoutView(s.DugoutView==1);
-        playerDataVisible=s.PlayerDataVisible;playerData.Opponent=s.OpponentData;playerData.Selected=s.SelectedPlayer;playerData.Page=s.PlayerDataPage;playerData.Source=s.RosterSource<0?(s.OpponentData?1:0):s.RosterSource;playerData.SelectedReserve=s.SelectedReserve;standingsVisible=s.StandingsVisible;if(standingsVisible)playerDataVisible=false;
+        playerDataVisible=s.PlayerDataVisible;playerData.Opponent=s.OpponentData;playerData.Selected=s.SelectedPlayer;playerData.Page=s.RosterViewVersion==0&&s.RosterSource!=2?s.PlayerDataPage switch{1=>3,2=>4,_=>0}:s.PlayerDataPage;playerData.Source=s.RosterSource<0?(s.OpponentData?1:0):s.RosterSource;playerData.SelectedReserve=s.SelectedReserve;standingsVisible=s.StandingsVisible;if(standingsVisible)playerDataVisible=false;
+        playerData.SelectedPitcher=s.SelectedPitcher;playerData.SelectedMember=s.RosterViewVersion==0?match.PlayerIndex(playerData.Source==1?!match.Fixture.FocusAtHome:match.Fixture.FocusAtHome,s.SelectedPlayer):s.SelectedMember;
+        clubData.ClubId=s.ClubDataClub;clubData.Group=s.ClubDataGroup;clubData.Selected=s.ClubDataSelected;
     }
     private bool TrySave()
     {
