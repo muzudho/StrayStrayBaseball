@@ -79,7 +79,16 @@ public sealed class BaseballScene : IDisposable
         }
         sphere = Buffer(ballMesh);
         var batMesh = new WorldMesh();
-        batMesh.Box(new(0, 0, 0), new(.12f, 1.3f, .12f), new Color(230, 173, 94));
+        // One shared eight-sided lathe: knob, dark grip, taper and rounded barrel tip.
+        var profile=new (float Y,float Radius)[]{(-.65f,.055f),(-.61f,.055f),(-.61f,.032f),(-.23f,.032f),(.08f,.075f),(.61f,.075f),(.65f,.065f)};
+        Vector3 BatPoint(int ring,int side){var angle=side*MathF.Tau/8;return new(MathF.Cos(angle)*profile[ring].Radius,profile[ring].Y,MathF.Sin(angle)*profile[ring].Radius);}
+        var wood=new Color(230,173,94);
+        for(var side=0;side<8;side++){
+            var shade=.76f+.24f*(.5f+.5f*MathF.Cos((side+.5f)*MathF.Tau/8));
+            for(var ring=0;ring<profile.Length-1;ring++)batMesh.Quad(BatPoint(ring,side),BatPoint(ring+1,side),BatPoint(ring+1,side+1),BatPoint(ring,side+1),WorldMesh.Shade(ring==2?new Color(103,79,66):wood,shade));
+            batMesh.Triangle(BatPoint(0,side+1),BatPoint(0,side),new(0,profile[0].Y,0),WorldMesh.Shade(wood,.76f));
+            batMesh.Triangle(BatPoint(profile.Length-1,side),BatPoint(profile.Length-1,side+1),new(0,profile[^1].Y,0),wood);
+        }
         bat = Buffer(batMesh);
         players = new UniformPlayer(device);staff=new StaffFigures(device);rainScene=new RainScene(device);
     }
