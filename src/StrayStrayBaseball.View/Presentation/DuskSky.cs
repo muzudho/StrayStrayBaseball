@@ -25,7 +25,10 @@ internal static class DuskSky
             color = Color.Lerp(color, new(253, 175, 143), warm * (time==2?.65f:time==0?.35f:0));
             var ribbon = .14f + .045f * MathF.Sin(azimuth * 3);
             var cloud = MathF.Exp(-MathF.Pow(elevation - ribbon, 2) * 550) * (.5f + .5f * MathF.Sin(azimuth * 8));
-            return Color.Lerp(color, new(227, 154, 173), cloud * (time==3?.08f:.3f));
+            // Midday uses sunlit white clouds; the original purple-hour palette stays intact.
+            var cloudColor=time==1?new Color(245,249,255):new Color(227,154,173);
+            var cloudOpacity=time==1?.45f:time==3?.08f:.3f;
+            return Color.Lerp(color, cloudColor, cloud * cloudOpacity);
         }
         for (var y = 0; y < latitude; y++) for (var x = 0; x < longitude; x++)
         {
