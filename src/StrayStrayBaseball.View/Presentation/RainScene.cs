@@ -49,7 +49,14 @@ internal sealed class RainScene : IDisposable
         if(seconds>=8)for(var i=0;i<5;i++){
             var site=Site(i);var size=i==0?10:5;
             if(f>0)Render(cube,Matrix.CreateScale(size,.035f,Math.Max(.01f,size*f))*Matrix.CreateTranslation(site+new Vector3(0,0,-size/2+size*f/2)),blue);
-            if(f<1)Render(roll,Matrix.CreateScale(.65f*(1-f)+.08f,size,.65f*(1-f)+.08f)*Matrix.CreateRotationZ(MathF.PI/2)*Matrix.CreateTranslation(site+new Vector3(0,.35f,-size/2+size*f)),blue);
+            if(f<1){
+                var diameter=.65f*(1-f)+.08f;
+                var front=site+new Vector3(0,.35f,-size/2+size*f);
+                Render(roll,Matrix.CreateScale(diameter,size,diameter)*Matrix.CreateRotationZ(MathF.PI/2)*Matrix.CreateTranslation(front),blue);
+                // Exposed pale sheet layers distinguish a moving roll from the flat blue cover.
+                for(var side=-1;side<=1;side+=2)
+                    Render(roll,Matrix.CreateScale(diameter*.84f,.035f,diameter*.84f)*Matrix.CreateRotationZ(-side*MathF.PI/2)*Matrix.CreateTranslation(front+new Vector3(side*(size/2+.025f),0,0)),new Color(213,230,239));
+            }
         }
         Render(drops,Matrix.CreateTranslation(0,-(seconds*17%18),0),new Color(153,174,188));
         effect.DiffuseColor=Vector3.One;
