@@ -45,6 +45,8 @@ public sealed class StoryPanel : IDisposable
         intro.Step == IntroStep.Lilifa ? "introCheer" : "introPlayBall", "introNext", intro.Age / MatchIntro.Duration); }
 
     private bool raining;
+    private string scoutingLineKey="";
+    private string[] scoutingLines=[];
     public void DrawMatch(SpriteBatch batch, Match match, bool paused, bool television, float broadcastSeconds, bool returning = false, bool playPending = false,bool irregular=false)
     {
         raining=match.Rain is not null||match.Fixture.Rainout;
@@ -99,8 +101,10 @@ public sealed class StoryPanel : IDisposable
         text.Draw(ui[nameKey], new(bubble.X+25, panel.Y + 15, 285, 24), new(255, 223, 150), 15);
         if(scouting){
             // The font rasterizer creates one-line textures; lay out scouting lines separately.
-            var lines=ui[lineKey].Split('\n');
-            for(var i=0;i<lines.Length;i++)text.Draw(lines[i],new(bubble.X+29,bubble.Y+24+i*24,bubble.Width-60,24),Ink,18);
+            if(scoutingLineKey!=lineKey){
+                scoutingLines=ui[lineKey].Split('\n');scoutingLineKey=lineKey;
+            }
+            for(var i=0;i<scoutingLines.Length;i++)text.Draw(scoutingLines[i],new(bubble.X+29,bubble.Y+24+i*24,bubble.Width-60,24),Ink,18);
         }else text.Draw(ui[lineKey],new(bubble.X+29,bubble.Y+24,bubble.Width-60,bubble.Height-35),Ink,lineKey=="introPlayBall"?28:21);
         batch.Draw(pixel, new Rectangle(351, panel.Bottom - 31, 574, 25), Ink * .85f);
         text.Draw(ui[hintKey], new(361, panel.Bottom - 28, 554, 22), Paper, 12);
