@@ -1,0 +1,14 @@
+{
+  "mode": "built-in image_gen",
+  "references": {
+    "room": "Assets/title-rooftop.png",
+    "portrait": [
+      "Assets/title-rooftop.png",
+      "Assets/Story/lilifa-cheer-v001.png"
+    ]
+  },
+  "prompts": {
+    "room": "Use case: illustration-story. Asset: original 2D game strategy-room background atlas. References: image 1 is STYLE AND WORLD reference only, do not reproduce its title or people. Create a neat exact 2 by 2 contact sheet of FOUR IDENTICAL empty cozy but lavish local baseball club scouting offices, same camera and objects. Top left MORNING golden light, top right NOON daylight, bottom left PURPLE DUSK, bottom right NIGHT blue window and warm desk lamps. Each tile a wide panoramic interior; total image wide landscape, preferably 3072x1408. No borders, gutters, labels or lettering. Hand-painted Japanese anime adventure illustration, textured brushwork and fine ink contours, cream and burgundy furnishings, brass and mint retro-future details matching reference. A large television showing tiny generic original baseball player silhouettes and a diamond on a green field, a chalkboard with simple diamond diagrams, paper notebooks and scouting sheets, plush chairs, polished wooden table, window onto the fictional hillside shopping district and future towers. Monitor should sit around center-left at middle height, keep center horizontal band legible when cropped to a very wide strip. Left third has room for a separate foreground character; right half is quieter because game dialogue overlays it. No people anywhere, no character portraits, no brands, no real team logos, no readable text, no title, no watermark. These are four time-of-day variants of the SAME room, not four different rooms.",
+    "portrait": "Use case: identity-preserve. Asset: original game dialogue character cutout with genuinely TRANSPARENT background. Reference 1 establishes art style only. Reference 2 establishes Lilifa Kaneamaar's exact identity and outfit. Draw the SAME adult young wealthy lady, golden long ringlet curls, green eyes, large burgundy hair ribbon with gold embroidery, pearl earrings, cream embroidered cape over burgundy gold-buttoned dress, dark gloves, heart-shaped turquoise brooch and gold chains. Change pose/expression: calm analytical small closed-mouth smile, thoughtful attentive eyes looking slightly to her right at an offscreen baseball monitor. She is taking scouting notes with a pen on a thin cream clipboard held at waist/chest level, both hands natural. No baseball, no cheering hand, no open-mouth cheer. Waist-up three-quarter portrait, full head/hair and clipboard within frame, generous padding around hair silhouette, clean cutout with actual alpha, no text or background objects. Preserve the hand-painted detailed warm anime illustration style and character likeness. Suitable for left side of a strategy-room dialogue screen. No logos, no watermark."
+  }
+}

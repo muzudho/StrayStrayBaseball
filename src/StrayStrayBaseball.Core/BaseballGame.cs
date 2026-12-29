@@ -275,12 +275,12 @@ public sealed partial class BaseballGame : Game
 
     private void ConfigureInspection()
     {
-        var count = leagueTourTest ? 127 : staffTourTest ? 20 : rosterTourTest ? 12 : motionTourTest ? 12 : dugoutTourTest ? 1 : clubTourTest ? 12 : levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
+        var count = leagueTourTest ? 131 : staffTourTest ? 20 : rosterTourTest ? 12 : motionTourTest ? 12 : dugoutTourTest ? 1 : clubTourTest ? 12 : levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
         if (renderedFrames >= count)
         {
             if (!leagueTourTest && !staffTourTest && !rosterTourTest && !motionTourTest && (match.Inning != 1 || match.Outs != 0 || match.HomeScore != 0 || match.AwayScore != 0))
                 throw new InvalidOperationException("Match advanced during the opening inspection.");
-            Console.WriteLine(leagueTourTest ? "League tour PASS: 127 league, portraits, possession/relief cut-ins, roster previews, seating and rain-cover frames." : staffTourTest ? "Staff tour PASS: 20 bench, umpire, coach, home/away relief and live roster frames." : rosterTourTest ? "Player data tour PASS: twelve list/detail, own/opponent, hit/steal and exchange views; drawing did not mutate the match." : motionTourTest ? "Motion tour PASS: 12 pitch, hit, steal, fielding, throw, exchange and dugout frames." : dugoutTourTest ? "Dugout tour PASS: excavated floor, retaining walls, steps and benches rendered." : clubTourTest ? "Club tour PASS: 6 home/away series fixtures, 4 grounds and 12 field/uniform renders." : levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
+            Console.WriteLine(leagueTourTest ? "League tour PASS: 131 league, portraits, possession/relief cut-ins, roster previews, seating and rain-cover frames." : staffTourTest ? "Staff tour PASS: 20 bench, umpire, coach, home/away relief and live roster frames." : rosterTourTest ? "Player data tour PASS: twelve list/detail, own/opponent, hit/steal and exchange views; drawing did not mutate the match." : motionTourTest ? "Motion tour PASS: 12 pitch, hit, steal, fielding, throw, exchange and dugout frames." : dugoutTourTest ? "Dugout tour PASS: excavated floor, retaining walls, steps and benches rendered." : clubTourTest ? "Club tour PASS: 6 home/away series fixtures, 4 grounds and 12 field/uniform renders." : levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
             Exit(); return;
         }
         if (configuredTestFrame == renderedFrames) return;
@@ -288,6 +288,11 @@ public sealed partial class BaseballGame : Game
         if(resizeTest){live=null;match=new Match(7);activePlay=null;elapsed=.2;}
         if(leagueTourTest){
             var i=renderedFrames;playing=true;introActive=false;television=false;centerCamera=false;
+            if(i>=127){
+                lowerViews.Close();live=null;paused=false;television=false;SelectLower(LowerView.Owner);ApplyCamera(CameraPreset.Wide);scene.OnDeckInspectionSide=0;
+                match=new Match(7,new Fixture(Clubs.All[1],Clubs.All[2],1,1,TimeSlot:i-127));activePlay=null;elapsed=.4;introActive=i==127;
+                scene.SetFixture(match.Fixture);rosterInspectionState=System.Text.Json.JsonSerializer.Serialize(match.Capture());return;
+            }
             if(i>=115){
                 lowerViews.Close();live=null;paused=false;television=false;centerCamera=false;SelectLower(LowerView.Owner);ApplyCamera(CameraPreset.Wide);
                 var sample=i-115;var home=sample!=0;match=sample==9?OnDeckChecks.Replacement():OnDeckChecks.Example(home,sample==6);activePlay=null;elapsed=.5;
@@ -522,7 +527,7 @@ public sealed partial class BaseballGame : Game
             else if(CurrentLowerView==LowerView.ClubData)clubData.Draw(batch);
             else if(standingsVisible)standings.Draw(batch,schedule);
             else if(playerDataVisible)playerData.Draw(batch,displayMatch,displayPlay,displayTelevision?Math.Max(0,scene.Seconds-1.2f):(float)displayAge,schedule);
-            else if (introActive) story.Draw(batch, intro);
+            else if (introActive && displayMatch.Fixture.ContainsMoon) story.Draw(batch, intro);
             else story.DrawMatch(batch, displayMatch, paused, displayTelevision, scene.Seconds, displayMatch.Finished && displayPlay is not null, displayPlay is not null && (displayTelevision ? scene.Seconds-1.2f : displayAge)<PlayMotion.ActionSeconds(displayPlay),SurfacePresentation.IrregularVisible(displayPlay,(float)displayAge));
             scoreboard.Draw(batch, displayMatch, displayTelevision ? scene.PhaseKey : null, displayPlay, displayTelevision ? Math.Max(0,scene.Seconds-1.2f) : (float)displayAge);
             if(ClubPresentation.ShowScoreHeader(displayMatch,displayPlay,(float)displayAge))clubs.Header(batch, displayMatch.Fixture);
