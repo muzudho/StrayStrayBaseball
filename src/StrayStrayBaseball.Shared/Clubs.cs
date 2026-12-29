@@ -22,11 +22,11 @@ public static class Clubs
     public static readonly Club Dashers = new(3,"clubDelivery","shortDelivery","groundDelivery","Dashers",Teal,Coral,
         new(Ivory,Teal,Ivory,Coral,Teal,Teal),new(Teal,Teal,Coal,Coral,Teal,Ivory),"delivery.png",new(8,135,530,535));
     public static readonly Club Rewinders=new(4,"clubClock","shortClock","groundClock","Rewinders",C(137,67,44),C(244,196,87),
-        new(Ivory,C(137,67,44),Ivory,Gold,C(137,67,44),C(91,45,37)),new(C(137,67,44),C(137,67,44),Ivory,Gold,C(91,45,37),Ivory),"",new(0,0,64,64));
+        new(Ivory,C(137,67,44),Ivory,Gold,C(137,67,44),C(91,45,37)),new(C(137,67,44),C(137,67,44),Ivory,Gold,C(91,45,37),Ivory),"clock-logo-v001.png",new(0,0,1254,1254));
     public static readonly Club Swimmers=new(5,"clubCanal","shortCanal","groundCanal","Swimmers",C(39,91,140),C(106,234,203),
-        new(Ivory,C(39,91,140),Ivory,C(106,234,203),C(39,91,140),C(39,91,140)),new(C(39,91,140),C(39,91,140),Ivory,C(106,234,203),C(25,49,87),Ivory),"",new(0,0,64,64));
+        new(Ivory,C(39,91,140),Ivory,C(106,234,203),C(39,91,140),C(39,91,140)),new(C(39,91,140),C(39,91,140),Ivory,C(106,234,203),C(25,49,87),Ivory),"canal-logo-v001.png",new(0,0,1254,1254));
     public static readonly Club Risers=new(6,"clubKite","shortKite","groundKite","Risers",C(105,83,154),C(246,206,106),
-        new(Ivory,C(105,83,154),Ivory,C(246,206,106),C(105,83,154),C(105,83,154)),new(C(105,83,154),C(105,83,154),Ivory,C(246,206,106),C(66,55,110),Ivory),"",new(0,0,64,64));
+        new(Ivory,C(105,83,154),Ivory,C(246,206,106),C(105,83,154),C(105,83,154)),new(C(105,83,154),C(105,83,154),Ivory,C(246,206,106),C(66,55,110),Ivory),"kite-logo-v001.png",new(0,0,1254,1254));
     public static IReadOnlyList<Club> All { get; } = Array.AsReadOnly(new[] { Moonstrays, Rollers, Bloomers, Dashers, Rewinders, Swimmers, Risers });
     public static IReadOnlyList<Club> Opponents { get; } = Array.AsReadOnly(new[] { Rollers, Bloomers, Dashers, Rewinders, Swimmers, Risers });
     private static readonly ClubPlayer[] People =

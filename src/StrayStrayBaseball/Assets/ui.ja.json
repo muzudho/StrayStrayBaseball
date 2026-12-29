@@ -111,7 +111,7 @@
   "saveWriteError": "保存できませんでした。空き容量と保存先を確認してください。",
   "leagueName": "薄明環リーグ（仮）",
   "federationName": "ストレイ・ベースボール連盟",
-  "tabBallpark": "球場ビュー",
+  "tabBallpark": "オーナー",
   "tabPlayers": "選手データ",
   "playerDataTitle": "選手データ",
   "statsPartial": "（更新後の集計）",
@@ -189,7 +189,7 @@
   "player3_8": "水際フミ",
   "dataPageList": "選手データ 1/2 一覧 →",
   "dataPageDetail": "選手データ 2/2 詳細 →",
-  "dataPageHelp": "←→ページ / ↑↓選択 / T名簿 / E次戦登録 / P球場",
+  "dataPageHelp": "←→ページ / ↑↓選択 / T名簿 / E次戦登録 / Pオーナー",
   "detailPartial": "個人成績：更新後から集計",
   "detailCurrent": "個人成績：この試合の集計",
   "detailPAHit": "打席 / 安打",
@@ -366,8 +366,9 @@
   "player6_15": "晴蔵アマネ",
   "officialPage": "スタッフ名簿 {0}/{1} {2} →",
   "officialList": "一覧",
-  "officialHelp": "←→ページ / ↑↓選択 / T名簿切替 / P球場",
+  "officialHelp": "←→ページ / ↑↓選択 / T名簿切替 / Pオーナー",
   "rosterRole": "役割",
   "rosterAffiliation": "所属",
-  "reserveReadOnly": "相手・連盟中継チームの先発予定（閲覧のみ）"
+  "reserveReadOnly": "相手・連盟中継チームの先発予定（閲覧のみ）",
+  "lowerViewHeading": "下画面：{0}　▼"
 }

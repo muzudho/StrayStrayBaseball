@@ -58,18 +58,10 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
     public void MovePage(int direction=1){Page=(Page+direction+PageCount)%PageCount;MessageKey="";}
     public void Move(int delta){if(Page==2&&Source!=2)SelectedReserve=(SelectedReserve+delta+7)%7;else Selected=(Selected+delta+(Source==2?Officials.All.Count:9))%(Source==2?Officials.All.Count:9);}
     public void RequestStarter(){if(Page==2&&Source==0&&shownClub==0)Request=new(shownClub,Selected,bench[Math.Clamp(SelectedReserve,0,bench.Length-1)]);}
-    public static Rectangle BallparkTab=>new(500,240,142,23);
-    public static Rectangle DataTab=>new(650,240,142,23);
-    public static Rectangle StandingsTab=>new(800,240,148,23);
     private static Rectangle PageButton=>new(12,328,232,25);
     private static Rectangle TeamButton=>new(704,328,240,24);
     private static Rectangle PromoteButton=>new(14,486,590,24);
     private static readonly Color Ink=new(26,28,48),Paper=new(255,240,212),Mint=new(123,239,222),Gold=new(255,211,142);
-    public void Tabs(SpriteBatch batch,bool visible,bool standings=false){
-        foreach(var (rect,key,on) in new[]{(BallparkTab,"tabBallpark",!visible&&!standings),(DataTab,"tabPlayers",visible),(StandingsTab,"tabStandings",standings)}){
-            batch.Draw(pixel,rect,on?Mint:Ink*.94f);text.Draw(ui[key],new(rect.X+10,rect.Y+2,rect.Width-18,20),on?Ink:Paper,12);
-        }
-    }
     public bool Click(Point point){
         if(PageButton.Contains(point)){MovePage();return true;}
         if(TeamButton.Contains(point)){CycleSource();return true;}

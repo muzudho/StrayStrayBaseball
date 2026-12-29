@@ -20,6 +20,8 @@ public sealed partial class BaseballGame : Game
     private PlayerDataPanel playerData = null!;
     private bool playerDataVisible,standingsVisible;
     private StandingsPanel standings=null!;
+    private LowerViewSelector lowerViews=null!;
+    private LowerView CurrentLowerView=>standingsVisible?LowerView.Standings:playerDataVisible?LowerView.Players:LowerView.Owner;
     private AppBranding branding = null!;
     private readonly SeriesSchedule schedule = new();
     private readonly MatchIntro intro = new();
@@ -77,6 +79,7 @@ public sealed partial class BaseballGame : Game
         scoreboard = new ScoreboardPanel(pixel, textRenderer, ui, clubs);
         playerData=new PlayerDataPanel(pixel,textRenderer,ui,clubs);
         standings=new StandingsPanel(pixel,textRenderer,ui,clubs);
+        lowerViews=new LowerViewSelector(pixel,textRenderer,ui);
         InitializePersistence();
     }
 
@@ -101,9 +104,17 @@ public sealed partial class BaseballGame : Game
             ConfigureInspection(); Remember(); base.Update(gameTime); return;
         }
         var viewClick=false;
-        if(Press(Keys.P)){playerDataVisible=!playerDataVisible;if(playerDataVisible)standingsVisible=false;}
-        if(Press(Keys.S)){standingsVisible=!standingsVisible;if(standingsVisible)playerDataVisible=false;}
-        if(playerDataVisible)
+        var menuDismissed=lowerViews.IsOpen&&Press(Keys.Escape);
+        if(menuDismissed)lowerViews.Close();
+        if(Press(Keys.P)){lowerViews.Close();playerDataVisible=!playerDataVisible;if(playerDataVisible)standingsVisible=false;}
+        if(Press(Keys.S)){lowerViews.Close();standingsVisible=!standingsVisible;if(standingsVisible)playerDataVisible=false;}
+        var menuWasOpen=lowerViews.IsOpen;
+        var menuConfirmed=menuWasOpen&&Press(Keys.Enter);
+        if(menuWasOpen){
+            if(Press(Keys.Up))lowerViews.Move(-1);if(Press(Keys.Down))lowerViews.Move(1);
+            if(menuConfirmed){var choice=lowerViews.Confirm();standingsVisible=choice==LowerView.Standings;playerDataVisible=choice==LowerView.Players;}
+        }
+        if(playerDataVisible&&!menuWasOpen)
         {
             if(Press(Keys.Left))playerData.MovePage(-1);if(Press(Keys.Right))playerData.MovePage();
             if(Press(Keys.T))playerData.CycleSource();
@@ -118,11 +129,12 @@ public sealed partial class BaseballGame : Game
             if(!frame.IsEmpty&&frame.Contains(mouse.Position))
             {
                 var point=new Point((mouse.X-frame.X)*960/frame.Width,(mouse.Y-frame.Y)*540/frame.Height);
-                if(PlayerDataPanel.StandingsTab.Contains(point)){standingsVisible=true;playerDataVisible=false;viewClick=true;}
-                else if(PlayerDataPanel.DataTab.Contains(point)){playerDataVisible=true;standingsVisible=false;viewClick=true;}
-                else if(PlayerDataPanel.BallparkTab.Contains(point)){playerDataVisible=false;standingsVisible=false;viewClick=true;}
+                if(lowerViews.Click(point,CurrentLowerView,out var choice)){
+                    standingsVisible=choice==LowerView.Standings;playerDataVisible=choice==LowerView.Players;viewClick=true;
+                }
                 else if(playerDataVisible)viewClick=playerData.Click(point);
             }
+            else if(lowerViews.IsOpen){lowerViews.Close();viewClick=true;}
         }
         if(playerData.TakeRequest() is {} request){
             playerData.MessageKey=schedule.AssignStarter(request.Club,request.Position,request.Member)?"reserveRegistered":"reserveAlreadyAssigned";TrySave();
@@ -131,13 +143,13 @@ public sealed partial class BaseballGame : Game
         AutomaticAdvance(gameTime.ElapsedGameTime.TotalSeconds);
         if (introActive)
         {
-            if (Press(Keys.Escape)) { introActive = false; playing = false; autoWatching=false; }
+            if (!menuDismissed && Press(Keys.Escape)) { introActive = false; playing = false; autoWatching=false; }
             else
             {
                 var bounds = Window.ClientBounds;
                 var click = mouse.LeftButton == ButtonState.Pressed && previousMouse.LeftButton == ButtonState.Released
                     && GameLayout.Fit(bounds.Width, bounds.Height).Contains(mouse.Position) && !viewClick;
-                if (Press(Keys.Enter) || click) intro.Advance();
+                if ((!menuConfirmed&&Press(Keys.Enter)) || click) intro.Advance();
                 else if(!paused) intro.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
                 if(Press(Keys.Space))paused=!paused;
                 if (Press(Keys.C)) { centerCamera = !centerCamera; scene.UniformCamera = false; scene.DugoutCamera = false; }
@@ -157,12 +169,12 @@ public sealed partial class BaseballGame : Game
                 Console.WriteLine($"3D broadcast PASS: 5 camera/flight phases rendered; stadium {scene.TriangleCount} triangles.");
                 Exit();
             }
-            if (Press(Keys.Escape))
+            if (!menuDismissed && Press(Keys.Escape))
             {
                 television = false;
                 if(activePlay?.Kind == PlayKind.HomeRun) elapsed = PlayMotion.ActionSeconds(activePlay);
             }
-            else if (Press(Keys.Enter)) scene.Reset();
+            else if (!menuConfirmed&&Press(Keys.Enter)) scene.Reset();
             else if (Press(Keys.Space)) scene.Paused = !scene.Paused;
             if (homeRunTest) scene.Seek(new float[] { .5f, 2.4f, 5, 7.8f, 10.4f }[Math.Min(renderedFrames, 4)]);
             else scene.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
@@ -173,8 +185,8 @@ public sealed partial class BaseballGame : Game
             }
             Remember(); base.Update(gameTime); return;
         }
-        if (Press(Keys.Escape)) { if (playing) { playing = false; autoWatching=false; } else Exit(); }
-        if (Press(Keys.Enter) && !(playing && match.Finished && activePlay is not null))
+        if (!menuDismissed && Press(Keys.Escape)) { if (playing) { playing = false; autoWatching=false; } else Exit(); }
+        if (!menuConfirmed&&Press(Keys.Enter) && !(playing && match.Finished && activePlay is not null))
         {
             BeginOrResumeMatch();
         }
@@ -228,6 +240,7 @@ public sealed partial class BaseballGame : Game
         configuredTestFrame = renderedFrames;
         if(leagueTourTest){
             var i=renderedFrames;playing=true;introActive=false;television=false;centerCamera=false;
+            lowerViews.Close();
             scene.UniformCamera=false;scene.DugoutCamera=false;scene.ActionCamera=false;scene.StaffInspectionView=0;scene.PortraitMember=-1;
             standingsVisible=i<4;playerDataVisible=i is >=5 and <=9;playerData.Page=0;playerData.Source=0;playerData.Selected=0;activePlay=null;elapsed=0;
             var testSchedule=TournamentChecks.AtPhase(i==2?1:i==3?3:0);schedule.Restore(0,testSchedule.Capture());
@@ -240,6 +253,7 @@ public sealed partial class BaseballGame : Game
                 match=new Match(7,Fixture.Default,schedule.StartingLineup(0));playerData.Page=1;playerData.Selected=i==8?1:2;scene.PortraitMember=i==8?12:15;}
             if(i is >=10 and <=12){var club=Clubs.All[i-6];match=new Match(7,new Fixture(Clubs.Moonstrays,club,1,1));scene.SetVenueView(0);}
             if(i==13)scene.SetDugoutView(true);
+            if(i is 1 or 6 or 13)lowerViews.Open(CurrentLowerView);
             scene.SetFixture(match.Fixture);rosterInspectionState=System.Text.Json.JsonSerializer.Serialize(match.Capture());return;
         }
         if(staffTourTest){
@@ -386,7 +400,7 @@ public sealed partial class BaseballGame : Game
                 textRenderer.Draw(ui.Format("uniformInfo",ui[Clubs.Player(offense,match.PlayerIndex(offense.Id==f.Home.Id,slot,activePlay,(float)elapsed)).OccupationKey],ui[Clubs.Player(defense,8).OccupationKey]),
                     new Rectangle(358,216,582,20),cream,11);
             }
-            playerData.Tabs(batch,playerDataVisible,standingsVisible);
+            lowerViews.Draw(batch,CurrentLowerView);
         }
         else
         {

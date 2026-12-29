@@ -20,6 +20,22 @@ public static class LayoutChecks
             throw new InvalidOperationException("Lower half must split scoreboard/story in a 1:4 ratio without gaps.");
         if (field.Height != 270 || board.Height != 54 || story.Height != 216 || field.Width != board.Width || board.Width != story.Width)
             throw new InvalidOperationException("Game regions must cover 50/10/40 percent of the 16:9 canvas.");
+        var menu=new LowerViewSelector(null!,null!,null!);
+        if(!board.Contains(LowerViewSelector.Header)||LowerViewSelector.Popup.Top!=story.Top||!story.Contains(LowerViewSelector.Popup))
+            throw new InvalidOperationException("Lower-view selector escaped scoreboard/story regions.");
+        foreach(var choice in Enum.GetValues<LowerView>()){
+            if(!menu.Click(LowerViewSelector.Header.Center,LowerView.Owner,out var unchanged)||unchanged!=LowerView.Owner||!menu.IsOpen)
+                throw new InvalidOperationException("Dropdown did not open without switching the panel.");
+            if(!menu.Click(LowerViewSelector.Item((int)choice).Center,LowerView.Owner,out var selected)||selected!=choice||menu.IsOpen)
+                throw new InvalidOperationException("Dropdown selected the wrong lower panel.");
+        }
+        menu.Open(LowerView.Players);menu.Move(1);
+        if(menu.Confirm()!=LowerView.Standings||menu.IsOpen)throw new InvalidOperationException("Keyboard selection did not commit.");
+        menu.Open(LowerView.Standings);menu.Move(1);
+        if(menu.Confirm()!=LowerView.Owner)throw new InvalidOperationException("Dropdown selection did not wrap.");
+        menu.Open(LowerView.Players);
+        if(!menu.Click(new(20,400),LowerView.Players,out var retained)||retained!=LowerView.Players||menu.IsOpen||menu.Click(new(20,400),LowerView.Players,out _))
+            throw new InvalidOperationException("Outside click was not consumed exclusively while open.");
         var intro = new MatchIntro();
         if (intro.Step != IntroStep.Lilifa) throw new InvalidOperationException("Opening must start with Lilifa.");
         intro.Update(4.49f);
@@ -32,7 +48,7 @@ public static class LayoutChecks
         if (intro.Step != IntroStep.Umpire) throw new InvalidOperationException("Manual advance skipped umpire.");
         intro.Advance();
         if (intro.Step != IntroStep.Finished) throw new InvalidOperationException("Manual advance did not finish.");
-        Console.WriteLine("Layout PASS: 4236 window sizes, minimized cases, centered 16:9, 50/10/40 field/scoreboard/story regions; automatic and manual intro order.");
+        Console.WriteLine("Layout PASS: 4236 window sizes, minimized cases, centered 16:9, 50/10/40 field/scoreboard/story regions; automatic/manual intro order, dropdown selection and click consumption.");
     }
     private static void Check(int width, int height)
     {

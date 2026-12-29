@@ -16,7 +16,11 @@ public sealed class ClubPresentation : IDisposable
         foreach(var club in Clubs.All)
         {
             if(string.IsNullOrEmpty(club.LogoFile))continue;
-            var texture=Texture2D.FromFile(device,Path.Combine(AppContext.BaseDirectory,"Assets","Teams",club.LogoFile));
+            using var stream=File.OpenRead(Path.Combine(AppContext.BaseDirectory,"Assets","Teams",club.LogoFile));
+            // SpriteBatch AlphaBlend expects premultiplied RGB, including antialiased transparent crest edges.
+            var texture=Texture2D.FromStream(device,stream,rgba=>{
+                for(var i=0;i<rgba.Length;i+=4){rgba[i]=(byte)(rgba[i]*rgba[i+3]/255);rgba[i+1]=(byte)(rgba[i+1]*rgba[i+3]/255);rgba[i+2]=(byte)(rgba[i+2]*rgba[i+3]/255);}
+            });
             var r=club.LogoSource;
             if(r.X<0 || r.Y<0 || r.Right>texture.Width || r.Bottom>texture.Height)
                 throw new InvalidDataException($"Logo source is outside {club.LogoFile}.");
