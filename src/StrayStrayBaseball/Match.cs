@@ -96,7 +96,7 @@ public sealed class Match(int seed, Fixture? fixture = null)
                 throw new InvalidDataException("Invalid saved animation event.");
             if(p.Kind==PlayKind.PitchingChange){
                 var c=p.Change;
-                if(c is null || c.Home==p.BattingHome || c.Incoming!=(c.Outgoing==0?9:c.Outgoing==9?10:-1) ||
+                if(c is null || c.Home==p.BattingHome || !(c.Outgoing==0&&c.Incoming is 9 or 10 || c.Outgoing==9&&c.Incoming==10) ||
                     result.Pitcher(c.Home)!=c.Incoming || p.Movements.Count!=0 || p.HalfEnded || p.GameEnded)
                     throw new InvalidDataException("Invalid pitching change.");
             }else if(p.Change is not null)throw new InvalidDataException("Unexpected pitching change metadata.");
@@ -146,7 +146,7 @@ public sealed class Match(int seed, Fixture? fixture = null)
     }
     private void ChangePitcher(bool home)
     {
-        var outgoing=Pitcher(home);var incoming=outgoing==0?9:outgoing==9?10:-1;
+        var outgoing=Pitcher(home);var incoming=outgoing==0?(Inning>=7?10:9):outgoing==9?10:-1;
         if(incoming<0 || Bases.Any(b=>b))throw new InvalidOperationException("No available relief pitcher or runners remain.");
         if(home)homePitcher=incoming;else awayPitcher=incoming;
         LastPlay="PITCHING CHANGE";LastBattingHome=Bottom;

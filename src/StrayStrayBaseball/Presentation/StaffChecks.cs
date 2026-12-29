@@ -74,6 +74,11 @@ public static class StaffChecks
         var legacy=new Match(7);var ls=legacy.Capture();var stats=ls.Statistics!;
         var resumed=Match.Restore(ls with{Pitchers=null,Statistics=stats with{Home=stats.Home.Take(9).ToArray(),Away=stats.Away.Take(9).ToArray()}},legacy.Fixture);
         if(resumed.Pitcher(true)!=0||resumed.Capture().Statistics!.Home.Length!=11)throw new Exception("Legacy roster conversion failed.");
+        var late=new Match(9);
+        while(late.Inning<8)late.ResolveForCheck(PlayKind.Strikeout);
+        var lateState=late.Capture();late=Match.Restore(lateState with{Pitchers=null},late.Fixture);
+        late.Advance();if(late.LastEvent?.Change is not {Outgoing:0,Incoming:10})throw new Exception("Late legacy save did not choose the late-inning reliever.");
+        late.Advance();if(late.LastEvent?.Change is not null)throw new Exception("Late legacy save caused back-to-back visits.");
         Console.WriteLine($"Staff PASS: 44 players, 12 staff, 482 relief/save samples, separate replacement statistics, legacy saves and {changes} automatic pitching changes.");
     }
 }
