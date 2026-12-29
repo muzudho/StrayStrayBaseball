@@ -12,6 +12,7 @@ public sealed class BaseballScene : IDisposable
     private readonly UniformPlayer players;
     private readonly StaffFigures staff;
     private Fixture fixture = SeriesSchedule.At(0);
+    internal int PortraitMember {get;set;}=-1;
     internal int StaffInspectionView {get;set;}
     public bool UniformCamera { get; set; }
     public bool DugoutCamera { get; set; }
@@ -113,8 +114,8 @@ public sealed class BaseballScene : IDisposable
             else camera = (target + new Vector3(22,14,31), target, 48);
         }
         if(play?.Change is {} change && !centerCamera && !DugoutCamera){
-            var manager=frame.Staff!.Single(a=>a.Role==StaffRole.Manager&&a.Home==change.Home);
-            var target=manager.Position+Vector3.Up;
+            var manager=frame.Staff!.FirstOrDefault(a=>a.Role==StaffRole.Manager&&a.Home==change.Home);
+            var target=(manager?.Position??frame.Actors.First(a=>a.Home==change.Home&&a.PlayerIndex==11).Position)+Vector3.Up;
             camera=cycle<8||cycle>14?(target+new Vector3(11,5,12),target,38):(new(8,4,-9),new(-.5f,1,-18),32);
         }
         if (UniformCamera) camera = (new(-4.2f, 2.7f, 5.8f), new(-.35f, 1.0f, .7f), 38);
@@ -131,7 +132,8 @@ public sealed class BaseballScene : IDisposable
             5=>(new(34,4,-12),new(25,1,-20),38),
             _=>(new(-34,4,-12),new(-25,1,-20),38)
         };
-        DrawWorld(camera, frame.Ball, frame.Swing, frame, play?.Change is null && (play is null || cycle < .5f), play?.Change is null && !PlayMotion.IsExchange(play, cycle) && (!match.Finished || play is not null));
+        if(PortraitMember>=0){var actor=frame.Actors.First(a=>a.Club.Id==0&&a.PlayerIndex==PortraitMember);var target=actor.Position+Vector3.Up;camera=(target+new Vector3(3,1.4f,5),target,36);}
+        DrawWorld(camera, frame.Ball, frame.Swing, frame, !match.Fixture.Rainout && play?.Change is null && (play is null || cycle < .5f), !match.Fixture.Rainout && play?.Change is null && !PlayMotion.IsExchange(play, cycle) && (!match.Finished || play is not null));
     }
 
     public void DrawHomeRun(Match? match = null)

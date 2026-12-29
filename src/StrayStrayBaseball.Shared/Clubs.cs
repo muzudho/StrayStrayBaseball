@@ -5,7 +5,7 @@ namespace StrayStrayBaseball;
 public sealed record UniformColors(Color Jersey, Color Sleeve, Color Pants, Color Trim, Color Cap, Color Ink);
 public sealed record Club(int Id, string NameKey, string ShortKey, string GroundKey, string Wordmark,
     Color Primary, Color Accent, UniformColors Home, UniformColors Away, string LogoFile, Rectangle LogoSource);
-public sealed record ClubPlayer(string OccupationKey, float Height, float Width, bool Robot = false,bool Female=false);
+public sealed record ClubPlayer(string OccupationKey, float Height, float Width, bool Robot = false,bool Female=false,bool Owner=false);
 
 public static class Clubs
 {
@@ -21,8 +21,14 @@ public static class Clubs
         new(Ivory,Green,Ivory,Apricot,Green,Green),new(Green,Green,Ivory,Apricot,Green,Ivory),"garden.png",new(10,200,550,540));
     public static readonly Club Dashers = new(3,"clubDelivery","shortDelivery","groundDelivery","Dashers",Teal,Coral,
         new(Ivory,Teal,Ivory,Coral,Teal,Teal),new(Teal,Teal,Coal,Coral,Teal,Ivory),"delivery.png",new(8,135,530,535));
-    public static IReadOnlyList<Club> All { get; } = Array.AsReadOnly(new[] { Moonstrays, Rollers, Bloomers, Dashers });
-    public static IReadOnlyList<Club> Opponents { get; } = Array.AsReadOnly(new[] { Rollers, Bloomers, Dashers });
+    public static readonly Club Rewinders=new(4,"clubClock","shortClock","groundClock","Rewinders",C(137,67,44),C(244,196,87),
+        new(Ivory,C(137,67,44),Ivory,Gold,C(137,67,44),C(91,45,37)),new(C(137,67,44),C(137,67,44),Ivory,Gold,C(91,45,37),Ivory),"",new(0,0,64,64));
+    public static readonly Club Swimmers=new(5,"clubCanal","shortCanal","groundCanal","Swimmers",C(39,91,140),C(106,234,203),
+        new(Ivory,C(39,91,140),Ivory,C(106,234,203),C(39,91,140),C(39,91,140)),new(C(39,91,140),C(39,91,140),Ivory,C(106,234,203),C(25,49,87),Ivory),"",new(0,0,64,64));
+    public static readonly Club Risers=new(6,"clubKite","shortKite","groundKite","Risers",C(105,83,154),C(246,206,106),
+        new(Ivory,C(105,83,154),Ivory,C(246,206,106),C(105,83,154),C(105,83,154)),new(C(105,83,154),C(105,83,154),Ivory,C(246,206,106),C(66,55,110),Ivory),"",new(0,0,64,64));
+    public static IReadOnlyList<Club> All { get; } = Array.AsReadOnly(new[] { Moonstrays, Rollers, Bloomers, Dashers, Rewinders, Swimmers, Risers });
+    public static IReadOnlyList<Club> Opponents { get; } = Array.AsReadOnly(new[] { Rollers, Bloomers, Dashers, Rewinders, Swimmers, Risers });
     private static readonly ClubPlayer[] People =
     [
         new("personSchool",.73f,.88f), new("personStore",1,1), new("personJudo",1.08f,1.28f),
@@ -33,6 +39,10 @@ public static class Clubs
     // Regional/occupational club identities do not restrict who can join.
     public static ClubPlayer Player(Club club, int slot)
     {
+        if(slot is >=11 and <=15){
+            var role=slot switch{11=>"personManager",12=>"personScorer",13 or 14=>"personCoach",_=>"personOwner"};
+            return new(role,slot==12 ? .96f : 1.02f,slot==12 ? .94f : 1.0f,Female:slot==12||slot==15&&club.Id is 0 or 2 or 5,Owner:slot==15);
+        }
         var person=People[(Math.Abs(slot % 9)+club.Id*2)%People.Length];
         if(club.Id==2 && person.OccupationKey=="personRobot")person=person with{OccupationKey="personMealRobot"};
         if(club.Id==3 && person.OccupationKey=="personOffice")person=person with{OccupationKey="personFuture"};
@@ -41,11 +51,14 @@ public static class Clubs
     }
 }
 
-public sealed record Fixture(Club Away, Club Home, int SeriesNumber, int GameInSeries)
+public sealed record Fixture(Club Away, Club Home, int SeriesNumber, int GameInSeries,int EventId=0,int Year=1,int Phase=-1,int Week=0,int TimeSlot=0,bool Rainout=false)
 {
     public static Fixture Default=>new(Clubs.Rollers,Clubs.Moonstrays,1,1);
+    public bool ContainsMoon=>Home.Id==0||Away.Id==0;
+    public Club Focus=>ContainsMoon?Clubs.Moonstrays:Home;
+    public bool FocusAtHome=>Focus.Id==Home.Id;
     public bool MoonAtHome => Home.Id == Clubs.Moonstrays.Id;
-    public Club Opponent => MoonAtHome ? Away : Home;
+    public Club Opponent => FocusAtHome ? Away : Home;
     public const int LeagueClass = 7;
     public const int LeagueClasses = 10;
 }

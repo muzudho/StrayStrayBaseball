@@ -1,10 +1,12 @@
 using Microsoft.Xna.Framework;
 namespace StrayStrayBaseball.Presentation;
-internal enum StaffRole { Manager, Scorer, FirstCoach, ThirdCoach, PlateUmpire, FirstUmpire, SecondUmpire, ThirdUmpire }
+internal enum StaffRole { Manager, Scorer, FirstCoach, ThirdCoach, PlateUmpire, FirstUmpire, SecondUmpire, ThirdUmpire, Owner }
 internal sealed record StaffActor(StaffRole Role,Club? Club,bool Home,Vector3 Position,float Facing,
     float Gait=0,float Speed=0,float Sit=0,float Signal=0);
 internal static class StaffMotion
 {
+    public static int Member(StaffRole role)=>role switch{StaffRole.Manager=>11,StaffRole.Scorer=>12,StaffRole.FirstCoach=>13,StaffRole.ThirdCoach=>14,StaffRole.Owner=>15,_=>-1};
+    public static Vector3 BenchForMember(bool home,int member)=>member switch{11=>ManagerBench(home),12=>ScorerBench(home),13=>CoachBench(home,true),14=>CoachBench(home,false),_=>new(home?24.8f:-24.8f,Dugouts.FloorY,-15.3f)};
     public static Vector3 ManagerBench(bool home)=>new(home?24.1f:-24.1f,Dugouts.FloorY,-12.2f);
     public static Vector3 ScorerBench(bool home)=>new(home?24.1f:-24.1f,Dugouts.FloorY,-8.3f);
     public static Vector3 CoachBench(bool home,bool first)=>new(home?24.1f:-24.1f,Dugouts.FloorY,first?-4.4f:-1.9f);
@@ -28,10 +30,11 @@ internal static class StaffMotion
     {
         var battingHome=play?.BattingHome??match.Bottom;var changing=PlayMotion.IsExchange(play,age);
         var exchange=changing?Math.Clamp((age-PlayMotion.ActionSeconds(play!))/PlayMotion.ExchangeSeconds,0,1):0;
-        var retired=match.Finished&&play is null;
+        var retired=(match.Finished||match.Fixture.Rainout)&&play is null;
         List<StaffActor> result=[];
         foreach(var club in new[]{match.Fixture.Away,match.Fixture.Home}){
             var home=club.Id==match.Fixture.Home.Id;var benchFacing=home?-MathF.PI/2:MathF.PI/2;
+            bool InPlay(int member)=>match.Lineup(home).Contains(member)||play?.Change is {} moving&&moving.Home==home&&(moving.Outgoing==member||moving.Incoming==member);
             var manager=new StaffActor(StaffRole.Manager,club,home,ManagerBench(home),benchFacing,Sit:1);
             if(play?.Change is {} c&&c.Home==home){
                 var path=ManagerPath(home);
@@ -39,9 +42,11 @@ internal static class StaffMotion
                     :age<14?manager with{Position=path[^1],Facing=0,Sit=0,Signal=1}
                     :Travel(manager,path.Reverse().ToArray(),(age-14)/10,age,0,1);
             }
-            result.Add(manager);
-            result.Add(new(StaffRole.Scorer,club,home,ScorerBench(home),benchFacing,Gait:age*2,Sit:1));
+            if(!InPlay(11))result.Add(manager);
+            if(!InPlay(12))result.Add(new(StaffRole.Scorer,club,home,ScorerBench(home),benchFacing,Gait:age*2,Sit:1));
+            if(!InPlay(15))result.Add(new(StaffRole.Owner,club,home,BenchForMember(home,15),benchFacing,Sit:1));
             foreach(var first in new[]{true,false}){
+                if(InPlay(first?13:14))continue;
                 var role=first?StaffRole.FirstCoach:StaffRole.ThirdCoach;
                 var bench=CoachBench(home,first);var box=CoachBox(first);
                 var onField=home==battingHome&&!retired;

@@ -51,6 +51,6 @@ public static class PlayerDataChecks
                 throw new InvalidOperationException("Player runs do not sum to the scoreboard.");
             Match.Restore(m.Capture(),m.Fixture);
         }
-        Console.WriteLine("Player data PASS: 36 profiles, reusable numbers, no retirements, live hit/steal totals, non-mutating views and legacy/save compatibility.");
+        Console.WriteLine("Player data PASS: 63 active profiles, reusable numbers, no retirements, live hit/steal totals, non-mutating views and legacy/save compatibility.");
     }
 }

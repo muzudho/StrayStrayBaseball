@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StrayStrayBaseball.Channel/StrayStrayBaseball.Channel.csproj" />
+    <Project Path="src/StrayStrayBaseball.Core/StrayStrayBaseball.Core.csproj" />
+    <Project Path="src/StrayStrayBaseball.Engine/StrayStrayBaseball.Engine.csproj" />
+    <Project Path="src/StrayStrayBaseball.GameFlow/StrayStrayBaseball.GameFlow.csproj" />
+    <Project Path="src/StrayStrayBaseball.Shared/StrayStrayBaseball.Shared.csproj" />
+    <Project Path="src/StrayStrayBaseball.View/StrayStrayBaseball.View.csproj" />
+    <Project Path="src/StrayStrayBaseball/StrayStrayBaseball.csproj" />
+  </Folder>
+</Solution>

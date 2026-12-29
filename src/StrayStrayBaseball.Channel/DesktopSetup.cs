@@ -13,19 +13,15 @@ public static class DesktopSetup
         desktop??=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         if(string.IsNullOrWhiteSpace(desktop))throw new IOException("デスクトップの場所を取得できません。");
         Directory.CreateDirectory(desktop);
-        dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")??throw new PlatformNotSupportedException("Windowsのショートカット機能を利用できません。"))!;
-        try{
-            for(int i=0;i<100;i++){
-                string path=Path.Combine(desktop,Name+(i==0?"":$" ({i+1})")+".lnk");
-                dynamic link=shell.CreateShortcut(path);
-                try{
-                    if(File.Exists(path) && (string)link.Description!=Name)continue;
-                    link.TargetPath=executable;link.WorkingDirectory=Path.GetDirectoryName(executable);
-                    link.IconLocation=executable+",0";link.Description=Name;link.WindowStyle=1;link.Arguments="";link.Save();return path;
-                }finally{Marshal.FinalReleaseComObject((object)link);}
+        for(int i=0;i<100;i++){
+            string path=Path.Combine(desktop,Name+(i==0?"":$" ({i+1})")+".lnk");
+            if(File.Exists(path)){
+                try{if(ShellShortcut.Read(path).Description!=Name)continue;}
+                catch(Exception e) when(e is IOException or COMException){continue;}
             }
-            throw new IOException("ショートカット名を確保できません。");
-        }finally{Marshal.FinalReleaseComObject((object)shell);}
+            ShellShortcut.Write(path,new(executable,Path.GetDirectoryName(executable)!,Name,executable));return path;
+        }
+        throw new IOException("ショートカット名を確保できません。");
     }
     public static string Install(string source,string? programs=null,string? desktop=null)
     {

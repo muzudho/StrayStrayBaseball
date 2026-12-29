@@ -31,8 +31,8 @@ public sealed class ScoreboardPanel(Texture2D pixel, JapaneseTextRenderer text, 
         {
             var x = 205 + inning * 31;
             Label((inning + 1).ToString(), x + 8, 3, 26, 14, 11, gold);
-            var awayPlayed = finished || inning < inningNow;
-            var homePlayed = finished || inning < inningNow - 1 || (inning == inningNow - 1 && bottomNow);
+            var awayPlayed = !match.Fixture.Rainout&&(finished || inning < inningNow);
+            var homePlayed = !match.Fixture.Rainout&&(finished || inning < inningNow - 1 || (inning == inningNow - 1 && bottomNow));
             Label(awayPlayed ? (match.AwayInnings[inning]-(pending&&inning==play!.Inning-1?match.AwayScore-awayScore:0)).ToString() : ui["boardUnplayed"], x + 6, 17, 28, 16, 12, cream);
             Label(homePlayed ? (match.HomeInnings[inning]-(pending&&inning==play!.Inning-1?match.HomeScore-homeScore:0)).ToString() : ui["boardUnplayed"], x + 6, 33, 28, 17, 12, cream);
             if (inning == inningNow - 1 && !finished)
@@ -43,6 +43,6 @@ public sealed class ScoreboardPanel(Texture2D pixel, JapaneseTextRenderer text, 
         Label(homeScore.ToString(), 500, 33, 54, 17, 13, cream);
         var status = finished ? ui["FULL TIME"] : ui.Format("boardStatus", inningNow, ui[bottomNow ? "bottom" : "top"], outsNow);
         Label(status, 556, 7, 384, 21, 16, cream);
-        Label(play?.Change is {} c ? ui.Format("reliefBoard",c.Outgoing+1,c.Incoming+1) : broadcastPhase is not null ? ui[broadcastPhase] : pending ? ui["playPending"] : ui[match.LastPlay], 556, 30, 384, 20, 14, gold);
+        Label(match.Fixture.Rainout?ui["rainout"]:play?.Change is {} c ? ui.Format("reliefBoard",c.Outgoing+1,c.Incoming+1) : broadcastPhase is not null ? ui[broadcastPhase] : pending ? ui["playPending"] : ui[match.LastPlay], 556, 30, 384, 20, 14, gold);
     }
 }

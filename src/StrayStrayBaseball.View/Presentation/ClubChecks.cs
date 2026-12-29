@@ -6,7 +6,7 @@ public static class ClubChecks
 {
     public static void Run()
     {
-        var schedule = new SeriesSchedule();
+        var schedule = new SeriesSchedule();schedule.Restore(0);
         var homes = new HashSet<int>();
         var visits = new Dictionary<(int,bool),int>();
         var first = schedule.Current;
@@ -14,6 +14,7 @@ public static class ClubChecks
         catch(InvalidOperationException) { }
         for(var game=0;game<54;game++)
         {
+            schedule.Restore(game);
             var fixture=schedule.Current;
             if(fixture.GameInSeries!=game%3+1 || fixture.SeriesNumber!=game/3+1 ||
                fixture.Home.Id==fixture.Away.Id ||
@@ -69,7 +70,7 @@ public static class ClubChecks
             if(rounded.Vertices.Count<=angular.Vertices.Count||rounded.Vertices.Count/3>6000||rounded.Vertices.Any(v=>!float.IsFinite(v.Position.LengthSquared())||v.Color.A!=255))
                 throw new InvalidOperationException("Rounded female geometry is invalid or over budget.");
         }
-        if(venueHashes.Count!=4)throw new InvalidOperationException("Venue geometry did not differ.");
-        Console.WriteLine("Clubs PASS: 54 completed fixtures, 3-game series, six home/away pairings, four distinct grounds, 16 uniform/body meshes and mixed occupations.");
+        if(venueHashes.Count!=Clubs.All.Count)throw new InvalidOperationException("Venue geometry did not differ.");
+        Console.WriteLine("Clubs PASS: 54 completed fixtures, 3-game series, six home/away pairings, seven distinct grounds, home/away uniform/body meshes and mixed occupations.");
     }
 }

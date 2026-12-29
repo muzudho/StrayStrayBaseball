@@ -20,9 +20,9 @@ internal static class Checks
         string installedExe=DesktopSetup.Install(setupSource,Path.Combine(args[0],"programs"),desktop);
         string shortcut=DesktopSetup.CreateShortcut(installedExe,desktop);
         Check(Directory.GetFiles(desktop,"*.lnk").Length==1,"Repeated setup updates its own shortcut");
-        dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;dynamic link=shell.CreateShortcut(shortcut);
-        try{Check((string)link.TargetPath==installedExe && (string)link.WorkingDirectory==Path.GetDirectoryName(installedExe),"Shortcut points to permanent install and working directory");link.Description="unrelated shortcut";link.Save();}
-        finally{Marshal.FinalReleaseComObject((object)link);Marshal.FinalReleaseComObject((object)shell);}
+        var link=ShellShortcut.Read(shortcut);
+        Check(link.Target==installedExe&&link.WorkingDirectory==Path.GetDirectoryName(installedExe),"Unicode shortcut target and working directory");
+        ShellShortcut.Write(shortcut,link with{Description="unrelated shortcut"});
         byte[] unrelated=File.ReadAllBytes(shortcut);string alternative=DesktopSetup.CreateShortcut(installedExe,desktop);
         Check(shortcut!=alternative && unrelated.SequenceEqual(File.ReadAllBytes(shortcut)),"Unrelated existing shortcut is preserved");
         using(var window=new ChannelWindow(Path.Combine(args[0],"ui"),preview:true)){

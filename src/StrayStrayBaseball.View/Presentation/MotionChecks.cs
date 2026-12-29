@@ -94,7 +94,7 @@ public static class MotionChecks
                     if(Vector3.Distance(p,previous[key])/(duration/120)>60)
                         throw new InvalidOperationException($"Actor teleported during {play.Kind}: {key} at {age}.");
             var staff=frame.Staff??throw new InvalidOperationException("Missing officials/coaches.");
-            if(staff.Count!=12)throw new InvalidOperationException("Wrong staff count.");
+            if(staff.Count!=14)throw new InvalidOperationException("Wrong staff count.");
             var staffPositions=staff.ToDictionary(a=>(a.Role,a.Club?.Id??-1),a=>a.Position);
             foreach(var (key,p) in staffPositions){
                 if(p.Y<-.35f&&!Dugouts.Contains(p.X,p.Z))throw new InvalidOperationException("Staff moved below solid ground.");

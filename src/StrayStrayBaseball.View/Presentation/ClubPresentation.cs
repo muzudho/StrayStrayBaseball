@@ -15,6 +15,7 @@ public sealed class ClubPresentation : IDisposable
         this.pixel=pixel; this.text=text; this.ui=ui;
         foreach(var club in Clubs.All)
         {
+            if(string.IsNullOrEmpty(club.LogoFile))continue;
             var texture=Texture2D.FromFile(device,Path.Combine(AppContext.BaseDirectory,"Assets","Teams",club.LogoFile));
             var r=club.LogoSource;
             if(r.X<0 || r.Y<0 || r.Right>texture.Width || r.Bottom>texture.Height)
@@ -25,6 +26,12 @@ public sealed class ClubPresentation : IDisposable
     public void Badge(SpriteBatch batch, Club club, Rectangle target)
     {
         // Display the original concept-board crest directly; source artwork is never modified.
+        if(!logos.ContainsKey(club.Id)){
+            batch.Draw(pixel,target,club.Primary);
+            var inset=Math.Max(1,target.Width/9);batch.Draw(pixel,new Rectangle(target.X+inset,target.Y+inset,target.Width-inset*2,target.Height-inset*2),club.Accent);
+            batch.Draw(pixel,new Rectangle(target.X+inset*2,target.Y+inset*2,target.Width-inset*4,target.Height-inset*4),club.Primary);
+            text.Draw(club.Id switch{4=>"G",5=>"V",_=>"K"},new(target.X+inset,target.Y+inset,target.Width-inset*2,target.Height-inset*2),Color.White,Math.Max(9,target.Height/2));return;
+        }
         var source=club.LogoSource;
         var scale=Math.Min(target.Width/(float)source.Width,target.Height/(float)source.Height);
         var w=(int)(source.Width*scale); var h=(int)(source.Height*scale);
@@ -41,7 +48,7 @@ public sealed class ClubPresentation : IDisposable
         text.Draw(ui[fixture.Home.NameKey],new Rectangle(527,10,365,22),paper,14);
         text.Draw(ui["boardAway"],new Rectangle(66,35,65,18),paper,10);
         text.Draw(ui["boardHome"],new Rectangle(527,35,65,18),paper,10);
-        text.Draw(ui.Format("seriesStatus",Fixture.LeagueClass,Fixture.LeagueClasses,fixture.SeriesNumber,fixture.GameInSeries,ui[LeagueIdentity.NameKey]),
+        text.Draw(fixture.Phase>=0?ui.Format("tournamentHeader",ui[SeasonRules.NameKey(fixture.Phase)],fixture.Year,fixture.Week,SeasonRules.Weeks(fixture.Phase),ui[SeasonRules.TimeKey(fixture.TimeSlot)]):ui.Format("seriesStatus",Fixture.LeagueClass,Fixture.LeagueClasses,fixture.SeriesNumber,fixture.GameInSeries,ui[LeagueIdentity.NameKey]),
             new Rectangle(136,35,370,19),paper,11);
         text.Draw(ui[fixture.Home.GroundKey],new Rectangle(596,35,294,19),fixture.Home.Accent,11);
     }

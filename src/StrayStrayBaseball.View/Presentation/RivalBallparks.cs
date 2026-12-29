@@ -10,7 +10,7 @@ internal static class RivalBallparks
     private static Vector3 G(float x,float z)=>new(x,DuskBallpark.GroundHeight(x,z),z);
     public static void Build(WorldMesh m,int id)
     {
-        switch(id){case 1:Railway(m);break;case 2:Garden(m);break;case 3:Harbor(m);break;}
+        switch(id){case 1:Railway(m);break;case 2:Garden(m);break;case 3:Harbor(m);break;case 4:ClockRidge(m);break;case 5:Canal(m);break;case 6:WeatherMesa(m);break;}
     }
     private static void Building(WorldMesh m,Vector3 p,Vector3 size,Color color,Color light)
     {
@@ -18,6 +18,38 @@ internal static class RivalBallparks
         m.Box(p+Vector3.Up*(size.Y+.3f),new(size.X+1,.6f,size.Z+1),WorldMesh.Shade(color,.65f));
         for(var i=-1;i<=1;i++)
             m.Box(p+new Vector3(i*size.X*.28f,size.Y*.55f,size.Z/2+.08f),new(size.X*.2f,size.Y*.4f,.15f),light);
+    }
+    private static void ClockRidge(WorldMesh m){
+        var copper=new Color(174,103,67);var cream=new Color(246,218,157);
+        for(var i=0;i<5;i++)Building(m,G(-95+i*27,-163),new(18,12+i%2*7,16),copper,DuskPalette.Amber);
+        var center=new Vector3(-42,29,-151);
+        for(var i=0;i<24;i++){
+            var a=i*MathF.Tau/24;var b=(i+1)*MathF.Tau/24;
+            var x=center+new Vector3(MathF.Cos(a)*10,MathF.Sin(a)*10,0);var y=center+new Vector3(MathF.Cos(b)*10,MathF.Sin(b)*10,0);
+            m.Triangle(center,x,y,cream);if(i%2==0)m.Box(center+new Vector3(MathF.Cos(a)*11,MathF.Sin(a)*11,0),new(2,2,1),copper);
+        }
+        m.Box(center+new Vector3(0,2,.2f),new(.5f,5,.5f),Rail);m.Box(center+new Vector3(2.5f,0,.2f),new(5,.5f,.5f),Rail);
+        Building(m,G(88,18),new(13,19,13),copper,DuskPalette.Amber);
+    }
+    private static void Canal(WorldMesh m){
+        m.Quad(new(-120,.02f,-147),new(130,.02f,-147),new(130,.02f,-195),new(-120,.02f,-195),new(58,118,157));
+        foreach(var x in new[]{-82f,16f,83f}){
+            m.Box(new(x,2.7f,-170),new(11,1.2f,64),new(138,146,159));
+            Building(m,new(x+9,0,-159),new(9,13,9),Teal,DuskPalette.Mint);
+            m.Box(new(x-9,3,-175),new(4,6,22),Copper);
+        }
+        for(var i=0;i<4;i++)Building(m,G(-112+i*25,24),new(16,8+i*2,12),Teal,DuskPalette.Amber);
+    }
+    private static void WeatherMesa(WorldMesh m){
+        for(var i=0;i<7;i++){
+            var x=-110+i*34;var p=G(x,-161);var h=18+i%3*6;
+            m.Cylinder(p,.65f,h,Rail,10);m.Box(p+new Vector3(0,h,0),new(4,.5f,4),Copper);
+            var kite=p+new Vector3(8,h+9,2);m.Line(p+Vector3.Up*h,kite,.08f,new(238,218,171));
+            m.Triangle(kite+new Vector3(-3,0,0),kite+new Vector3(0,5,0),kite+new Vector3(3,0,0),i%2==0?Apricot:Teal);
+            m.Triangle(kite+new Vector3(-3,0,0),kite+new Vector3(3,0,0),kite+new Vector3(0,-4,0),Copper);
+        }
+        Building(m,G(85,18),new(20,12,16),Rail,DuskPalette.Amber);
+        m.Cylinder(G(85,18)+Vector3.Up*12,5,3,new(214,220,205),12);
     }
     private static void Railway(WorldMesh m)
     {

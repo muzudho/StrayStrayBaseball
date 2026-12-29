@@ -53,15 +53,16 @@ internal static class PlayMotion
     private static float Facing(Vector3 direction,float fallback=0)=>
         direction.X*direction.X+direction.Z*direction.Z<.00001f?fallback:MathF.Atan2(direction.X,direction.Z);
     private static Vector3 Approach(bool home)=>new(home?19:-19,0,7);
+    public static Vector3 PersonBench(bool home,int member)=>member<11?Dugouts.Bench(home,member):StaffMotion.BenchForMember(home,member);
     public static IReadOnlyList<Vector3> ReturnPath(Vector3 start,bool home,int slot)
     {
-        var bench=Dugouts.Bench(home,slot);var sign=home?1:-1;
+        var bench=PersonBench(home,slot);var sign=home?1:-1;
         return [start,new(sign*19,0,Math.Min(-20,start.Z)),Approach(home),Dugouts.Gate(home),
             new(sign*26,-.2f,3),Dugouts.StairBottom(home),new(sign*26,Dugouts.FloorY,bench.Z),bench];
     }
     public static IReadOnlyList<Vector3> ExitPath(bool home,int slot,Vector3 destination)
     {
-        var bench=Dugouts.Bench(home,slot);var sign=home?1:-1;
+        var bench=PersonBench(home,slot);var sign=home?1:-1;
         List<Vector3> path=[bench,new(sign*26,Dugouts.FloorY,bench.Z),Dugouts.StairBottom(home),
             new(sign*26,-.2f,3),Dugouts.Gate(home),Approach(home)];
         if(destination.Z<-17)path.Add(new(sign*19,0,-20));
@@ -86,33 +87,34 @@ internal static class PlayMotion
     {
         var change=play?.Change;
         var frame=SampleCore(match,change is null?play:null,change is null?age:0);
-        var actors=frame.Actors.Select(a=>a with{PlayerIndex=a.Slot==0
-            ? change is not null&&change.Home==a.Home?change.Outgoing:match.Pitcher(a.Home):a.Slot}).ToList();
+        var actors=frame.Actors.Select(a=>{
+            var member=change is not null&&change.Home==a.Home&&a.Slot==0?change.Outgoing:match.PlayerIndex(a.Home,a.Slot);
+            var atBench=Vector3.DistanceSquared(a.Position,Dugouts.Bench(a.Home,a.Slot))<.0001f;
+            return a with{PlayerIndex=member,Position=atBench?PersonBench(a.Home,member):a.Position};
+        }).ToList();
         foreach(var club in new[]{match.Fixture.Away,match.Fixture.Home}){
-            var home=club.Id==match.Fixture.Home.Id;
-            var pitcher=change is not null&&change.Home==home?change.Outgoing:match.Pitcher(home);
-            var reserves=new[]{0,9,10}.Where(i=>i!=pitcher).ToArray();
-            for(var i=0;i<reserves.Length;i++)
-                actors.Add(Bench(club,home,9+i) with{Position=Dugouts.Bench(home,reserves[i]),PlayerIndex=reserves[i]});
+            var home=club.Id==match.Fixture.Home.Id;var order=match.Lineup(home).ToArray();
+            if(change is not null&&change.Home==home)order[0]=change.Outgoing;
+            var reserves=Enumerable.Range(0,11).Except(order).ToList();
+            if(change is not null&&change.Home==home&&change.Incoming>=11)reserves.Add(change.Incoming);
+            for(var i=0;i<reserves.Count;i++)actors.Add(Bench(club,home,9+i) with{Position=PersonBench(home,reserves[i]),PlayerIndex=reserves[i]});
         }
         if(change is not null){
             var home=change.Home;var club=home?match.Fixture.Home:match.Fixture.Away;
             var outgoing=actors.FindIndex(a=>a.Club.Id==club.Id&&a.PlayerIndex==change.Outgoing);
             var incoming=actors.FindIndex(a=>a.Club.Id==club.Id&&a.PlayerIndex==change.Incoming);
-            var old=Travel(club,home,0,ReturnPath(Fielders[0],home,change.Outgoing),Math.Clamp((age-14)/10,0,1),age,true,sitAtEnd:1);
-            actors[outgoing]=old with{PlayerIndex=change.Outgoing};
+            actors[outgoing]=Travel(club,home,0,ReturnPath(Fielders[0],home,change.Outgoing),Math.Clamp((age-14)/10,0,1),age,true,sitAtEnd:1) with{PlayerIndex=change.Outgoing};
             var staging=Fielders[0]+new Vector3(1.6f,0,.3f);
             var next=Travel(club,home,actors[incoming].Slot,ExitPath(home,change.Incoming,staging),Math.Clamp((age-10)/4,0,1),age,true,sitAtStart:1);
             if(age>=14)next=next with{Position=Vector3.Lerp(staging,Fielders[0],Math.Clamp((age-14)/2,0,1)),Facing=0,Pose=new(Gait:age*10,Speed:age<16?1:0,Throw:Math.Clamp((age-20)/4,0,1))};
-            actors[incoming]=next with{PlayerIndex=change.Incoming};
-            frame=frame with{Ball=new(0,-3,0),Swing=0};
+            actors[incoming]=next with{PlayerIndex=change.Incoming};frame=frame with{Ball=new(0,-3,0),Swing=0};
         }
         return frame with{Actors=actors,Staff=StaffMotion.Sample(match,play,age)};
     }
     private static MotionFrame SampleCore(Match match,PlayEvent? play,float age)
     {
         var fixture=match.Fixture;
-        if(match.Finished && play is null)
+        if((match.Finished||match.Fixture.Rainout) && play is null)
         {
             var resting=new List<ActorFrame>();
             foreach(var club in new[]{fixture.Away,fixture.Home})
@@ -178,11 +180,11 @@ internal static class PlayMotion
             {
                 if(!play!.GameEnded&&slot==match.BatterSlot)
                 {
-                    var path=ReturnPath(position,home,slot).ToList();
-                    path.AddRange(ExitPath(home,slot,BatterBox).Skip(1));
+                    var path=ReturnPath(position,home,match.PlayerIndex(home,slot)).ToList();
+                    path.AddRange(ExitPath(home,match.PlayerIndex(home,slot),BatterBox).Skip(1));
                     actors.Add(Travel(defense,home,slot,path,tail,age,false,sitAtEnd:0));
                 }
-                else actors.Add(Travel(defense,home,slot,ReturnPath(position,home,slot),tail,age,false,sitAtEnd:1));
+                else actors.Add(Travel(defense,home,slot,ReturnPath(position,home,match.PlayerIndex(home,slot)),tail,age,false,sitAtEnd:1));
             }
             else if(tail>0 && (fieldPlay || stealing))
                 actors.Add(Travel(defense,home,slot,[end,start],tail,age,true));
@@ -208,13 +210,13 @@ internal static class PlayMotion
             if(changing)
             {
                 if(play!.GameEnded)
-                    actor=onField?Travel(offense,home,slot,ReturnPath(actor.Position,home,slot),tail,age,false,sitAtEnd:1):actor;
+                    actor=onField?Travel(offense,home,slot,ReturnPath(actor.Position,home,match.PlayerIndex(home,slot)),tail,age,false,sitAtEnd:1):actor;
                 else
                 {
                     var destination=Fielders[slot];
                     var path=onField
                         ? new List<Vector3>{actor.Position,new(home?19:-19,0,Math.Min(-20,actor.Position.Z)),Approach(home),new(home?19:-19,0,-20),destination}
-                        : ExitPath(home,slot,destination);
+                        : ExitPath(home,match.PlayerIndex(home,slot),destination);
                     actor=Travel(offense,home,slot,path,tail,age,true,sitAtStart:onField?0:1);
                 }
             }
@@ -223,9 +225,9 @@ internal static class PlayMotion
                 var nextBatter=(batter+1)%9;
                 var plateAppearance=play.Kind is not (PlayKind.Steal or PlayKind.CaughtStealing);
                 if(slot==nextBatter && plateAppearance)
-                    actor=Travel(offense,home,slot,ExitPath(home,slot,BatterBox),tail,age,false,sitAtStart:1);
+                    actor=Travel(offense,home,slot,ExitPath(home,match.PlayerIndex(home,slot),BatterBox),tail,age,false,sitAtStart:1);
                 else if(movement is {Out:true} or {To:4})
-                    actor=Travel(offense,home,slot,ReturnPath(RunnerPosition(movement,1),home,slot),tail,age,false,sitAtEnd:1);
+                    actor=Travel(offense,home,slot,ReturnPath(RunnerPosition(movement,1),home,match.PlayerIndex(home,slot)),tail,age,false,sitAtEnd:1);
             }
             if(play is null&&slot==batter)
                 actor=actor with{Pose=new(Swing:Math.Clamp((age-.98f)/.27f,0,1),Batting:true)};

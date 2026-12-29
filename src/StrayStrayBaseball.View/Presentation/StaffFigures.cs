@@ -19,7 +19,7 @@ internal sealed class StaffFigures : IDisposable
     public void Draw(StaffActor actor,Matrix view,Matrix projection){
         effect.View=view;effect.Projection=projection;
         device.BlendState=BlendState.Opaque;device.DepthStencilState=DepthStencilState.Default;device.SetVertexBuffer(cube);
-        var umpire=actor.Club is null;var scorer=actor.Role==StaffRole.Scorer;
+        var umpire=actor.Club is null;var scorer=actor.Role==StaffRole.Scorer;var rounded=actor.Club is not null&&Clubs.Player(actor.Club,StaffMotion.Member(actor.Role)).Female;
         var kit=actor.Home?actor.Club?.Home:actor.Club?.Away;
         var shirt=umpire?new Color(95,153,186):kit!.Jersey;
         var trim=umpire?new Color(224,236,228):kit!.Trim;
@@ -33,27 +33,27 @@ internal sealed class StaffFigures : IDisposable
             effect.World=Matrix.CreateScale(size)*Matrix.CreateTranslation(center)*parent;effect.DiffuseColor=color.ToVector3();
             foreach(var pass in effect.CurrentTechnique.Passes){pass.Apply();device.DrawPrimitives(PrimitiveType.TriangleList,0,buffer.VertexCount/3);}
         }
-        Box(new(0,1.22f,0),new(.67f,.62f,.43f),shirt,torso,scorer?1:0);
-        if(scorer)Box(new(0,.96f,0),new(.62f,.37f,.43f),pants,torso,1);
+        Box(new(0,1.22f,0),new(.67f,.62f,.43f),shirt,torso,rounded?1:0);
+        if(rounded)Box(new(0,.96f,0),new(.62f,.37f,.43f),pants,torso,1);
         Box(new(0,.90f,0),new(.64f,.10f,.43f),dark,torso);
         Box(new(0,1.53f,0),new(.25f,.035f,.31f),trim,torso);
         Box(new(0,1.62f,0),new(.2f,.13f,.23f),skin,torso);
-        Box(new(0,1.81f,0),new(.40f,.38f,.37f),skin,torso,scorer?1:0);
+        Box(new(0,1.81f,0),new(.40f,.38f,.37f),skin,torso,rounded?1:0);
         Box(new(0,1.99f,0),new(.44f,.15f,.41f),cap,torso);
         Box(new(0,1.93f,.26f),new(.46f,.04f,.27f),cap,torso);
         foreach(var x in new[]{-.08f,.08f})Box(new(x,1.83f,.18f),new(.035f,.035f,.015f),dark,torso);
         foreach(var sign in new[]{-1,1}){
             var stride=MathF.Sin(actor.Gait+ (sign<0?MathF.PI:0))*actor.Speed*.65f;
             var thigh=Matrix.CreateRotationX(stride-actor.Sit*MathF.PI/2)*Matrix.CreateTranslation(sign*.17f,.84f,0)*torso;
-            Box(new(0,-.18f,0),new(.26f,.36f,.26f),pants,thigh,scorer?2:0);
+            Box(new(0,-.18f,0),new(.26f,.36f,.26f),pants,thigh,rounded?2:0);
             var calf=Matrix.CreateRotationX(Math.Max(0,-stride)*.8f+actor.Sit*MathF.PI/2)*Matrix.CreateTranslation(0,-.36f,0)*thigh;
-            Box(new(0,-.14f,0),new(.24f,.28f,.24f),pants,calf,scorer?2:0);
-            Box(new(0,-.36f,.07f),new(.26f,.19f,.48f),dark,calf,scorer?1:0);
+            Box(new(0,-.14f,0),new(.24f,.28f,.24f),pants,calf,rounded?2:0);
+            Box(new(0,-.36f,.07f),new(.26f,.19f,.48f),dark,calf,rounded?1:0);
             var lift=scorer?-.8f:sign>0?-actor.Signal*2.5f:-stride*.6f;
             var arm=Matrix.CreateRotationX(lift)*Matrix.CreateTranslation(sign*.43f,1.51f,0)*torso;
-            Box(new(0,-.14f,0),new(.26f,.28f,.26f),shirt,arm,scorer?2:0);
-            Box(new(0,-.28f,0),new(.27f,.04f,.27f),trim,arm,scorer?2:0);
-            Box(new(0,-.44f,.02f),new(.18f,.28f,.18f),skin,arm,scorer?2:0);
+            Box(new(0,-.14f,0),new(.26f,.28f,.26f),shirt,arm,rounded?2:0);
+            Box(new(0,-.28f,0),new(.27f,.04f,.27f),trim,arm,rounded?2:0);
+            Box(new(0,-.44f,.02f),new(.18f,.28f,.18f),skin,arm,rounded?2:0);
         }
         if(scorer){
             // Ponytail, open scorebook with a visible grid, and pencil.
@@ -63,6 +63,10 @@ internal sealed class StaffFigures : IDisposable
             foreach(var x in new[]{-.16f,0,.16f})Box(new(x,1.022f,.44f),new(.008f,.007f,.35f),cap,torso);
             foreach(var z in new[]{.34f,.44f,.54f})Box(new(0,1.022f,z),new(.55f,.007f,.008f),cap,torso);
             Box(new(.22f,1.09f,.43f),new(.025f,.20f,.025f),new Color(234,184,64),torso);
+        }
+        if(actor.Role==StaffRole.Owner&&rounded){
+            Box(new(0,1.83f,-.21f),new(.37f,.38f,.14f),new Color(241,197,99),torso,1);
+            Box(new(.18f,1.61f,-.26f),new(.20f,.47f,.20f),new Color(241,197,99),torso,1);
         }
         if(actor.Role==StaffRole.Manager){
             Box(new(.21f,1.4f,.224f),new(.18f,.10f,.02f),trim,torso);

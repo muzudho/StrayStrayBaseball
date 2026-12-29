@@ -10,7 +10,7 @@ internal sealed class UniformPlayer : IDisposable
     private readonly GraphicsDevice device;
     private readonly BasicEffect effect;
     private readonly VertexBuffer gloveMesh;
-    private readonly Dictionary<(int,bool,bool,bool),VertexBuffer> bodies=[];
+    private readonly Dictionary<(int,bool,bool,bool,bool),VertexBuffer> bodies=[];
     private readonly Dictionary<string,Texture2D> lettering=[];
     private readonly Dictionary<(int,bool,string,bool,bool),VertexBuffer> limbs=[];
     private readonly WindowsFontRasterizer rasterizer=new();
@@ -23,7 +23,7 @@ internal sealed class UniformPlayer : IDisposable
         effect=new BasicEffect(device) { TextureEnabled=true, VertexColorEnabled=false,
             LightingEnabled=false, FogEnabled=false };
     }
-    internal static WorldMesh Build(Club club,bool home,bool robot,bool includeLimbs=true,bool female=false)
+    internal static WorldMesh Build(Club club,bool home,bool robot,bool includeLimbs=true,bool female=false,bool owner=false)
     {
         var kit=home?club.Home:club.Away;
         var m=new WorldMesh();
@@ -76,6 +76,11 @@ internal sealed class UniformPlayer : IDisposable
         m.Box(new(0,1.98f,0),new(.43f,.15f,.40f),kit.Cap);
         m.Box(new(0,1.925f,.26f),new(.45f,.045f,.27f),kit.Cap);
         m.Box(new(0,1.99f,.207f),new(.09f,.085f,.012f),kit.Trim);
+        if(owner&&club.Id==0){
+            var hair=new Color(241,197,99);
+            m.Ellipsoid(new(0,1.77f,-.20f),new(.22f,.22f,.13f),hair);
+            foreach(var sign in new[]{-1,1})for(var i=0;i<3;i++)m.Ellipsoid(new(sign*.22f,1.64f-i*.10f,-.12f),new(.10f,.095f,.11f),hair,6,10);
+        }
         if(robot)
         {
             m.Box(new(0,1.81f,.182f),new(.31f,.12f,.015f),dark);
@@ -112,10 +117,10 @@ internal sealed class UniformPlayer : IDisposable
     public void Draw(Club club,bool home,int number,ClubPlayer person,Vector3 position,float turn,
         Matrix view,Matrix projection,bool glove,PlayerPose pose=default)
     {
-        var key=(club.Id,home,person.Robot,person.Female);
+        var key=(club.Id,home,person.Robot,person.Female,person.Owner);
         if(!bodies.TryGetValue(key,out var buffer))
         {
-            var mesh=Build(club,home,person.Robot,false,person.Female);
+            var mesh=Build(club,home,person.Robot,false,person.Female,person.Owner);
             buffer=new VertexBuffer(device,typeof(VertexPositionColor),mesh.Vertices.Count,BufferUsage.WriteOnly);
             buffer.SetData(mesh.Vertices.ToArray()); bodies.Add(key,buffer);
         }

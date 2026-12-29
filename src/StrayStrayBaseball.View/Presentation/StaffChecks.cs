@@ -26,7 +26,7 @@ public static class StaffChecks
                 var age=i*.1f;var frame=PlayMotion.Sample(m,p,age);
                 if(frame.Actors.Count!=22||frame.Actors.Select(a=>(a.Club.Id,a.PlayerIndex)).Distinct().Count()!=22)
                     throw new Exception("Relief duplicated or lost a player.");
-                if(frame.Staff?.Count!=12||frame.Staff.Count(a=>a.Club is null)!=4||frame.Staff.Count(a=>a.Role==StaffRole.Scorer)!=2)
+                if(frame.Staff?.Count!=14||frame.Staff.Count(a=>a.Club is null)!=4||frame.Staff.Count(a=>a.Role==StaffRole.Scorer)!=2)
                     throw new Exception("Missing staff.");
                 var positions=frame.Actors.ToDictionary(a=>(a.Club.Id,a.PlayerIndex),a=>a.Position);
                 foreach(var a in frame.Actors){
@@ -73,12 +73,12 @@ public static class StaffChecks
         // A pre-relief version's nine-entry save still resumes with its original starter and totals.
         var legacy=new Match(7);var ls=legacy.Capture();var stats=ls.Statistics!;
         var resumed=Match.Restore(ls with{Pitchers=null,Statistics=stats with{Home=stats.Home.Take(9).ToArray(),Away=stats.Away.Take(9).ToArray()}},legacy.Fixture);
-        if(resumed.Pitcher(true)!=0||resumed.Capture().Statistics!.Home.Length!=11)throw new Exception("Legacy roster conversion failed.");
+        if(resumed.Pitcher(true)!=0||resumed.Capture().Statistics!.Home.Length!=PlayerDirectory.Count)throw new Exception("Legacy roster conversion failed.");
         var late=new Match(9);
         while(late.Inning<8)late.ResolveForCheck(PlayKind.Strikeout);
         var lateState=late.Capture();late=Match.Restore(lateState with{Pitchers=null},late.Fixture);
         late.Advance();if(late.LastEvent?.Change is not {Outgoing:0,Incoming:10})throw new Exception("Late legacy save did not choose the late-inning reliever.");
         late.Advance();if(late.LastEvent?.Change is not null)throw new Exception("Late legacy save caused back-to-back visits.");
-        Console.WriteLine($"Staff PASS: 44 players, 12 staff, 482 relief/save samples, separate replacement statistics, legacy saves and {changes} automatic pitching changes.");
+        Console.WriteLine($"Staff PASS: 112 players, 14 staff, 482 relief/save samples, separate replacement statistics, legacy saves and {changes} automatic pitching changes.");
     }
 }
