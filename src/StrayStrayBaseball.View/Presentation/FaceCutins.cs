@@ -52,7 +52,16 @@ public sealed class FaceCutins(Texture2D pixel,JapaneseTextRenderer text,UiCatal
         var cards=broadcast?BallFaces.Broadcast(match,play,broadcastSeconds):BallFaces.Select(match,play,age);
         for(var i=0;i<cards.Count;i++){
             var card=cards[i];var box=Bounds(cards.Count,i,scoreHeader);var color=card.Club is {} id?Clubs.All[id].Primary:new Color(39,63,81);
-            batch.Draw(pixel,box,new Color(20,26,43)*.88f);batch.Draw(pixel,new Rectangle(box.X,box.Y,box.Width,2),new Color(237,194,111));
+            // Follow the existing relief clock: outgoing, notification, then incoming.
+            // All four faces remain fully visible; only the relevant frame is emphasized.
+            var focused=cards.Count==4&&(age<8?i==0:age<14?i>=2:i==1);
+            var border=focused?new Color(154,239,221):new Color(237,194,111);
+            batch.Draw(pixel,box,new Color(20,26,43)*.88f);batch.Draw(pixel,new Rectangle(box.X,box.Y,box.Width,2),border);
+            if(focused){
+                batch.Draw(pixel,new Rectangle(box.X,box.Y+2,1,box.Height-2),border);
+                batch.Draw(pixel,new Rectangle(box.Right-1,box.Y+2,1,box.Height-2),border);
+                batch.Draw(pixel,new Rectangle(box.X,box.Bottom-1,box.Width,1),border);
+            }
             batch.Draw(pixel,new Rectangle(box.X+4,box.Y+15,72,70),color);
             portraits.Draw(batch,card.Face,new(box.X+5,box.Y+16,70,68));
             text.Draw(ui[card.RoleKey],new(box.X+3,box.Y+2,74,13),new Color(154,239,221),9);
