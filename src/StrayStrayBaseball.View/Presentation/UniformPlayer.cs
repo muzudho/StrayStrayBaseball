@@ -17,7 +17,10 @@ internal sealed class UniformPlayer : IDisposable
     public UniformPlayer(GraphicsDevice device)
     {
         this.device=device;
-        var glove=new WorldMesh();glove.Box(new(0,-.31f,.13f),new(.27f,.28f,.24f),new Color(150,96,54));
+        var glove=new WorldMesh();
+        // Rounded leather shell and a darker pocket, cached once for every fielder.
+        glove.Ellipsoid(new(0,-.31f,.13f),new(.15f,.17f,.12f),new Color(150,96,54),6,10);
+        glove.Ellipsoid(new(0,-.31f,.245f),new(.09f,.11f,.018f),new Color(85,55,35),4,8);
         gloveMesh=new VertexBuffer(device,typeof(VertexPositionColor),glove.Vertices.Count,BufferUsage.WriteOnly);
         gloveMesh.SetData(glove.Vertices.ToArray());
         effect=new BasicEffect(device) { TextureEnabled=true, VertexColorEnabled=false,
