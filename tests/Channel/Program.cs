@@ -27,9 +27,23 @@ internal static class Checks
         Check(shortcut!=alternative && unrelated.SequenceEqual(File.ReadAllBytes(shortcut)),"Unrelated existing shortcut is preserved");
         ChannelProtocol.Write(Path.Combine(args[0],"ui","channel.json"),new ChannelSettings{Failed=new(){2}});
         using(var window=new ChannelWindow(Path.Combine(args[0],"ui"),preview:true)){
-            window.ShowInTaskbar=false;window.StartPosition=FormStartPosition.Manual;window.Location=new(-30000,-30000);window.Show();Application.DoEvents();
-            using var bitmap=new Bitmap(window.Width,window.Height);window.DrawToBitmap(bitmap,new Rectangle(Point.Empty,window.Size));bitmap.Save(Path.Combine(args[0],"channel.png"));window.Hide();
+            window.StartPosition=FormStartPosition.Manual;window.Location=new(-30000,-30000);window.Show();Application.DoEvents();
+            Check(window.Visible&&window.ShowInTaskbar,"Initial channel window appears in taskbar");
+            IEnumerable<Control> Descendants(Control parent){foreach(Control child in parent.Controls){yield return child;foreach(var nested in Descendants(child))yield return nested;}}
+            var minimize=Descendants(window).OfType<Button>().Single(b=>b.Text=="トレイに収納する");
+            var tray=(NotifyIcon)typeof(ChannelWindow).GetField("tray",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(window)!;
+            var open=tray.ContextMenuStrip!.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text=="チャンネルを開く");
+            var settingsPath=Path.Combine(args[0],"ui","channel.json");var settings=File.ReadAllBytes(settingsPath);
+            minimize.PerformClick();Application.DoEvents();
+            Check(!window.Visible&&!window.ShowInTaskbar&&!window.IsDisposed&&tray.Visible,"Tray button hides taskbar window without disposing channel/icon");
+            Check(settings.SequenceEqual(File.ReadAllBytes(settingsPath)),"Tray storage leaves settings unchanged");
+            open.PerformClick();Application.DoEvents();Check(window.Visible&&window.ShowInTaskbar&&window.WindowState==FormWindowState.Normal,"Tray menu restores taskbar window");
+            window.Close();Application.DoEvents();Check(!window.Visible&&!window.ShowInTaskbar&&!window.IsDisposed&&tray.Visible,"Close button also stores in tray");
+            open.PerformClick();Application.DoEvents();Check(window.Visible&&window.ShowInTaskbar,"Restore after close-to-tray");
+            using var bitmap=new Bitmap(window.Width,window.Height);window.DrawToBitmap(bitmap,new Rectangle(Point.Empty,window.Size));bitmap.Save(Path.Combine(args[0],"channel.png"));minimize.PerformClick();Application.DoEvents();
+            Console.WriteLine("Tray UI PASS: storage button, taskbar removal, icon remains alive, restore menu, close-to-tray and unchanged settings.");
         }
+        if(args.Contains("--ui-only"))return;
         Run(args).GetAwaiter().GetResult();
     }
     static async Task Run(string[] args)

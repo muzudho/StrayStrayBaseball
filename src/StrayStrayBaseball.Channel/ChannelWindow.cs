@@ -37,19 +37,21 @@ public sealed class ChannelWindow:Form
             if(choose.ShowDialog(this)==DialogResult.OK)controller.ImportSave(choose.FileName);return Task.CompletedTask;
         });
         var setup=new FlowLayoutPanel{AutoSize=true,Margin=new(0,8,0,6)};
-        AddButton(setup,"デスクトップにショートカットを作成",()=>{string path=DesktopSetup.CreateShortcut(Environment.ProcessPath!);MessageBox.Show(this,"作成しました。\n"+path,Text);return Task.CompletedTask;});layout.Controls.Add(setup);
-        layout.Controls.Add(new Label{Text="Spaceで観戦を一時停止。F8で連続観戦を切り替え。\nAでプレー追尾、Dで両側のダグアウト。\n×で通知領域へ。チャンネルを終了してもゲームは続きます。",AutoSize=true,MaximumSize=new(650,0),Margin=new(0,10,0,0)});
+        AddButton(setup,"デスクトップにショートカットを作成",()=>{string path=DesktopSetup.CreateShortcut(Environment.ProcessPath!);MessageBox.Show(this,"作成しました。\n"+path,Text);return Task.CompletedTask;});
+        AddButton(setup,"トレイに収納する",()=>{HideToTray();return Task.CompletedTask;},tick:false);layout.Controls.Add(setup);
+        layout.Controls.Add(new Label{Text="Spaceで観戦を一時停止。F8で連続観戦を切り替え。\nAでプレー追尾、Dで両側のダグアウト。\n［トレイに収納する］または×で通知領域へ。アイコンから戻せます。",AutoSize=true,MaximumSize=new(650,0),Margin=new(0,10,0,0)});
         var menu=new ContextMenuStrip();menu.Items.Add("チャンネルを開く",null,(_,_)=>RestoreWindow());menu.Items.Add("チャンネルを終了",null,(_,_)=>{quitting=true;Close();});
         tray=new(){Icon=applicationIcon,Text="ストレイストレイベースボール・チャンネル",Visible=true,ContextMenuStrip=menu};tray.DoubleClick+=(_,_)=>RestoreWindow();
-        FormClosing+=(_,e)=>{if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
+        FormClosing+=(_,e)=>{if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;HideToTray();}};
         timer.Tick+=async(_,_)=>{await controller.Tick();RefreshStatus();};if(!preview)timer.Start();RefreshStatus();
     }
-    private Button AddButton(Control parent,string text,Func<Task> action)
+    private Button AddButton(Control parent,string text,Func<Task> action,bool tick=true)
     {
         var button=new Button{Text=text,AutoSize=true,Padding=new(8),BackColor=Color.FromArgb(229,210,171),ForeColor=Color.FromArgb(20,36,46),FlatStyle=FlatStyle.Flat};
-        button.Click+=async(_,_)=>{button.Enabled=false;try{await action();await controller.Tick();}catch(Exception e){MessageBox.Show(this,e.Message,Text);}finally{button.Enabled=true;RefreshStatus();}};parent.Controls.Add(button);return button;
+        button.Click+=async(_,_)=>{button.Enabled=false;try{await action();if(tick)await controller.Tick();}catch(Exception e){MessageBox.Show(this,e.Message,Text);}finally{button.Enabled=true;RefreshStatus();}};parent.Controls.Add(button);return button;
     }
     private void RefreshStatus(){retry.Enabled=controller.CanRetryFailed;version.Text="ゲーム版："+controller.Version;var state=controller.Status;status.Text=controller.Message+(state==null?"":$"\n{state.Turn} プレー / {(state.Mode=="watching"?"観戦中":"操作中・一時停止")} / {state.Message}");}
-    private void RestoreWindow(){Show();WindowState=FormWindowState.Normal;Activate();}
+    private void HideToTray(){Hide();ShowInTaskbar=false;}
+    private void RestoreWindow(){WindowState=FormWindowState.Normal;ShowInTaskbar=true;Show();Activate();}
     protected override void Dispose(bool disposing){if(disposing){timer.Dispose();tray.Dispose();controller.Dispose();applicationIcon.Dispose();}base.Dispose(disposing);}
 }
