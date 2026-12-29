@@ -5,7 +5,7 @@ public sealed record SessionSave(int Schema,string Product,int CompletedGames,Ma
     bool AutoWatching,bool Paused,bool Playing,bool MatchStarted,bool IntroActive,float IntroAge,
     bool ActivePlay,double Elapsed,bool Television,float BroadcastSeconds,bool BroadcastPaused,
     double TitleAge,double ResultsAge,bool CenterCamera,bool UniformCamera,bool ActionCamera,
-    int VenueView,int DugoutView,DateTimeOffset SavedAt,bool PlayerDataVisible=false,bool OpponentData=false,int SelectedPlayer=0,int PlayerDataPage=0,SeasonState? League=null,int RosterSource=-1,int SelectedReserve=0,bool StandingsVisible=false,LiveLeagueSave? Live=null,int BrowserView=0,int Stadium=0,int RosterViewVersion=0,int SelectedPitcher=0,int SelectedMember=0,int ClubDataClub=0,int ClubDataGroup=0,int ClubDataSelected=0);
+    int VenueView,int DugoutView,DateTimeOffset SavedAt,bool PlayerDataVisible=false,bool OpponentData=false,int SelectedPlayer=0,int PlayerDataPage=0,SeasonState? League=null,int RosterSource=-1,int SelectedReserve=0,bool StandingsVisible=false,LiveLeagueSave? Live=null,int BrowserView=0,int Stadium=0,int RosterViewVersion=0,int SelectedPitcher=0,int SelectedMember=0,int ClubDataClub=0,int ClubDataGroup=0,int ClubDataSelected=0,bool SupporterCamera=false,int CameraFocus=0,bool CameraDemo=false);
 public sealed class FutureSaveException(string message):IOException(message);
 public sealed class SaveStore(string path)
 {
@@ -31,7 +31,7 @@ public sealed class SaveStore(string path)
             !double.IsFinite(s.ResultsAge) || s.ResultsAge is <0 or >3600 ||
             !float.IsFinite(s.IntroAge) || s.IntroAge is <0 or >7 ||
             !float.IsFinite(s.BroadcastSeconds) || s.BroadcastSeconds is <0 or >11.2f ||
-            s.RosterViewVersion is <0 or >1 || s.SelectedPitcher<0 || s.SelectedPitcher>=PlayerDirectory.Count || s.SelectedMember<0 || s.SelectedMember>=PlayerDirectory.Count || s.ClubDataClub<0 || s.ClubDataClub>=Clubs.All.Count || s.ClubDataGroup is <0 or >2 || s.ClubDataSelected is <0 or >25 || s.BrowserView is <0 or >5 || s.Stadium<0 || s.Stadium>=StadiumDirectory.All.Count || s.VenueView is <0 or >4 || s.DugoutView is <0 or >2 || s.SelectedPlayer is <0 or >8 || s.PlayerDataPage is <0 or >4 || s.RosterSource is <-1 or >2 || s.SelectedReserve is <0 or >6 ||
+            s.RosterViewVersion is <0 or >1 || s.SelectedPitcher<0 || s.SelectedPitcher>=PlayerDirectory.Count || s.SelectedMember<0 || s.SelectedMember>=PlayerDirectory.Count || s.ClubDataClub<0 || s.ClubDataClub>=Clubs.All.Count || s.ClubDataGroup is <0 or >2 || s.ClubDataSelected is <0 or >25 || s.CameraFocus is <0 or >11 || s.BrowserView is <0 or >6 || s.Stadium<0 || s.Stadium>=StadiumDirectory.All.Count || s.VenueView is <0 or >4 || s.DugoutView is <0 or >2 || s.SelectedPlayer is <0 or >8 || s.PlayerDataPage is <0 or >4 || s.RosterSource is <-1 or >2 || s.SelectedReserve is <0 or >6 ||
             (s.ActivePlay && s.Match.LastEvent is null) || (s.IntroActive && s.Playing))
             throw new InvalidDataException("Invalid SSB save.");
         var schedule=new SeriesSchedule();schedule.Restore(s.CompletedGames,s.League);

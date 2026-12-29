@@ -64,17 +64,17 @@ public sealed partial class BaseballGame
     internal SessionSave CaptureSession()=>new(SaveStore.Schema,SaveStore.Product,schedule.CompletedGames,match.Capture(),
         autoWatching,paused,playing,matchStarted,introActive,intro.Age,activePlay is not null,elapsed,
         television,scene.Seconds,scene.Paused,titleAge,resultsAge,centerCamera,scene.UniformCamera,
-        scene.ActionCamera,scene.VenueView,scene.DugoutCamera?(scene.AwayDugout?2:1):0,DateTimeOffset.UtcNow,playerDataVisible,playerData.Opponent,playerData.Selected,playerData.Page,schedule.Capture(),playerData.Source,playerData.SelectedReserve,standingsVisible,live?.Capture(),(int)CurrentLowerView,browser.Stadium,1,playerData.SelectedPitcher,playerData.SelectedMember,clubData.ClubId,clubData.Group,clubData.Selected);
+        scene.ActionCamera,scene.VenueView,scene.DugoutCamera?(scene.AwayDugout?2:1):0,DateTimeOffset.UtcNow,playerDataVisible,playerData.Opponent,playerData.Selected,playerData.Page,schedule.Capture(),playerData.Source,playerData.SelectedReserve,standingsVisible,live?.Capture(),(int)CurrentLowerView,browser.Stadium,1,playerData.SelectedPitcher,playerData.SelectedMember,clubData.ClubId,clubData.Group,clubData.Selected,scene.SupporterCamera,cameraPanel.Focused,cameraDemo);
     private void RestoreSession(SessionSave s)
     {
         SaveStore.Validate(s);schedule.Restore(s.CompletedGames,s.League);match=Match.Restore(s.Match,schedule.Current);
         live=s.Live is null?null:LiveLeague.Restore(schedule,s.Live);browser.Stadium=s.Stadium;browserView=(LowerView)s.BrowserView;
         autoWatching=s.AutoWatching;paused=s.Paused;playing=s.Playing;matchStarted=s.MatchStarted;
         introActive=s.IntroActive;intro.Seek(s.IntroAge);activePlay=s.ActivePlay?match.LastEvent:null;
-        elapsed=s.Elapsed;television=s.Television;scene.Seek(s.BroadcastSeconds);scene.Paused=s.BroadcastPaused;
+        elapsed=s.Elapsed;television=s.Television;cameraDemo=s.CameraDemo;cameraDemoMatch=cameraDemo?new Match(7,(live?.Watched.Match??match).Fixture):null;scene.Seek(s.BroadcastSeconds);scene.Paused=s.BroadcastPaused;
         titleAge=s.TitleAge;resultsAge=s.ResultsAge;centerCamera=s.CenterCamera;
         scene.SetFixture(match.Fixture);scene.SetVenueView(s.VenueView);
-        scene.UniformCamera=s.UniformCamera;scene.ActionCamera=s.ActionCamera;
+        scene.UniformCamera=s.UniformCamera;scene.ActionCamera=s.ActionCamera;scene.SupporterCamera=s.SupporterCamera;cameraPanel.Focused=s.CameraFocus;
         scene.DugoutCamera=false;if(s.DugoutView!=0)scene.SetDugoutView(s.DugoutView==1);
         playerDataVisible=s.PlayerDataVisible;playerData.Opponent=s.OpponentData;playerData.Selected=s.SelectedPlayer;playerData.Page=s.RosterViewVersion==0&&s.RosterSource!=2?s.PlayerDataPage switch{1=>3,2=>4,_=>0}:s.PlayerDataPage;playerData.Source=s.RosterSource<0?(s.OpponentData?1:0):s.RosterSource;playerData.SelectedReserve=s.SelectedReserve;standingsVisible=s.StandingsVisible;if(standingsVisible)playerDataVisible=false;
         playerData.SelectedPitcher=s.SelectedPitcher;playerData.SelectedMember=s.RosterViewVersion==0?match.PlayerIndex(playerData.Source==1?!match.Fixture.FocusAtHome:match.Fixture.FocusAtHome,s.SelectedPlayer):s.SelectedMember;

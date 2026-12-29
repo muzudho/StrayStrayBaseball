@@ -26,7 +26,7 @@ public static class LayoutChecks
         foreach(var choice in Enum.GetValues<LowerView>()){
             if(!menu.Click(LowerViewSelector.Header.Center,LowerView.Owner,out var unchanged)||unchanged!=LowerView.Owner||!menu.IsOpen)
                 throw new InvalidOperationException("Dropdown did not open without switching the panel.");
-            if(!menu.Click(LowerViewSelector.Item((int)choice).Center,LowerView.Owner,out var selected)||selected!=choice||menu.IsOpen)
+            if(!menu.Click(LowerViewSelector.Item(LowerViewSelector.IndexOf(choice)).Center,LowerView.Owner,out var selected)||selected!=choice||menu.IsOpen)
                 throw new InvalidOperationException("Dropdown selected the wrong lower panel.");
         }
         menu.Open(LowerView.Players);menu.Move(1);
@@ -36,6 +36,7 @@ public static class LayoutChecks
         menu.Open(LowerView.Players);
         if(!menu.Click(new(20,400),LowerView.Players,out var retained)||retained!=LowerView.Players||menu.IsOpen||menu.Click(new(20,400),LowerView.Players,out _))
             throw new InvalidOperationException("Outside click was not consumed exclusively while open.");
+        CameraPanelChecks.Run();
         var intro = new MatchIntro();
         if (intro.Step != IntroStep.Lilifa) throw new InvalidOperationException("Opening must start with Lilifa.");
         intro.Update(4.49f);
