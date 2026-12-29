@@ -71,7 +71,17 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
     public int Selected {get;set;}
     public int SelectedReserve {get;set;}
     public int Page {get;set;}
-    public int PageCount=>Source==2?2:5;
+    public LowerView? Section {get;private set;}
+    private static readonly int[] LegacyPages=[0,1,2,3,4],GeneralPages=[2,3,4],BattingPages=[0,3],PitchingPages=[1,3],OfficialPages=[0,1];
+    private int[] Pages=>Source==2?OfficialPages:Section switch{LowerView.Players=>GeneralPages,LowerView.BattingOrder=>BattingPages,LowerView.Pitchers=>PitchingPages,_=>LegacyPages};
+    public int PageCount=>Pages.Length;
+    public void SelectSection(LowerView section,bool preserve=false){
+        if(section is not (LowerView.Players or LowerView.BattingOrder or LowerView.Pitchers))throw new ArgumentOutOfRangeException(nameof(section));
+        var previous=Section;Section=section;if(section!=LowerView.Players&&Source==2)Source=0;
+        if(!preserve||!Pages.Contains(Page))Page=Pages[0];
+        if(Page==2&&previous is not (LowerView.BattingOrder or LowerView.Pitchers))Selected=Math.Clamp(Selected,1,8);if(!preserve||!Pages.Contains(returnPage))returnPage=Pages[0];boundPage=-1;
+    }
+    public static LowerView RestoredSection(int savedView,int source,int page)=>savedView==(int)LowerView.BattingOrder?LowerView.BattingOrder:savedView==(int)LowerView.Pitchers?LowerView.Pitchers:source==2?LowerView.Players:page==0?LowerView.BattingOrder:page==1?LowerView.Pitchers:LowerView.Players;
     public int SelectedPitcher {get;set;}
     public int SelectedMember {get;set;}
     private int pitcherCount=3,pitcherOffset,returnPage;
@@ -95,7 +105,7 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
         }else for(var i=0;i<9;i++)listedMembers[i]=match.PlayerIndex(home,i,play,age);
     }
     public void ToggleDetail(){
-        if(IsDetail){Page=returnPage>=0&&returnPage<PageCount&&returnPage!=(Source==2?1:3)?returnPage:0;return;}
+        if(IsDetail){Page=Pages.Contains(returnPage)&&returnPage!=(Source==2?1:3)?returnPage:Pages[0];return;}
         if(Source!=2&&boundSource==Source&&boundPage==Page){
             var index=Page==1?SelectedPitcher:Page==4?SelectedReserve:Selected;
             if(index>=0&&index<listedMembers.Length&&listedMembers[index]>=0)SelectedMember=listedMembers[index];
@@ -107,8 +117,8 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
     private int[] bench=Enumerable.Range(9,7).ToArray();
     public StarterRequest? Request {get;private set;}
     public StarterRequest? TakeRequest(){var value=Request;Request=null;return value;}
-    public void CycleSource(){Source=(Source+1)%3;Page=0;Selected=0;SelectedReserve=0;SelectedPitcher=0;SelectedMember=0;returnPage=0;boundPage=-1;MessageKey="";}
-    public void MovePage(int direction=1){Page=(Page+direction+PageCount)%PageCount;returnPage=0;MessageKey="";}
+    public void CycleSource(){Source=(Source+1)%(Section is LowerView.BattingOrder or LowerView.Pitchers?2:3);Page=Pages[0];Selected=Page==2?1:0;SelectedReserve=0;SelectedPitcher=0;SelectedMember=0;returnPage=Pages[0];boundPage=-1;MessageKey="";}
+    public void MovePage(int direction=1){Page=Pages[(Math.Max(0,Array.IndexOf(Pages,Page))+direction+PageCount)%PageCount];returnPage=Pages[0];MessageKey="";}
     public void Move(int delta){
         if(Source!=2&&Page==4)SelectedReserve=(SelectedReserve+delta+7)%7;
         else if(Source!=2&&Page==1)SelectedPitcher=(SelectedPitcher+delta+pitcherCount)%pitcherCount;
@@ -142,12 +152,13 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
     public void Draw(SpriteBatch batch,Match match,PlayEvent? play,float age,SeriesSchedule? schedule=null){
         var club=Source==0?match.Fixture.Focus:match.Fixture.Opponent;shownClub=club.Id;
         batch.Draw(pixel,GameLayout.StoryArea,Ink);batch.Draw(pixel,PageButton,new Color(47,61,78));
-        var page=Math.Clamp(Page,0,PageCount-1);Page=page;BindSelection(match,play,age);
-        Cell(ui.Format(Source==2?"officialPage":"rosterPage",page+1,PageCount,ui[Source==2?(page==0?"officialList":"rosterDetail"):page switch{0=>"dataBattingOrder",1=>"dataPitchers",2=>"dataFielders",3=>"rosterDetail",_=>"rosterBench"}]),20,331,220,Mint,13);
+        var page=Pages.Contains(Page)?Page:Pages[0];Page=page;BindSelection(match,play,age);
+        var heading=Section is LowerView.BattingOrder or LowerView.Pitchers?IsDetail?ui.Format("quickRosterDetail",ui[Section==LowerView.BattingOrder?"dataBattingOrder":"dataPitchers"]):ui[Section==LowerView.BattingOrder?"dataBattingOrder":"dataPitchers"]:ui.Format(Source==2?"officialPage":"rosterPage",Array.IndexOf(Pages,page)+1,PageCount,ui[Source==2?(page==0?"officialList":"rosterDetail"):page switch{0=>"dataBattingOrder",1=>"dataPitchers",2=>"dataFielders",3=>"rosterDetail",_=>"rosterBench"}]);
+        Cell(heading,20,331,220,Mint,13);
         if(Source!=2){clubs.Badge(batch,club,new(256,328,25,25));Cell(ui[club.NameKey],290,331,401,null,13);}
         else Cell(ui["officialRosterTitle"],256,331,435,Gold,13);
         batch.Draw(pixel,TeamButton,Source==2?new Color(77,72,102):club.Primary);
-        Cell(ui[Source==0?"rosterToOpponent":Source==1?"rosterToOfficials":"rosterToOwn"],714,331,220);
+        Cell(ui[Source==0?"rosterToOpponent":Source==1&&Section is not (LowerView.BattingOrder or LowerView.Pitchers)?"rosterToOfficials":"rosterToOwn"],714,331,220);
         if(Source==2)DrawOfficials(batch,page);
         else if(page==0)DrawList(batch,match,club,play,age);
         else if(page==1)DrawPitchers(batch,match,club,play,age);

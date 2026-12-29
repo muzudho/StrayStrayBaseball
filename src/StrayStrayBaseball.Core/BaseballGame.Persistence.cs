@@ -78,6 +78,9 @@ public sealed partial class BaseballGame
         scene.DugoutCamera=false;if(s.DugoutView!=0)scene.SetDugoutView(s.DugoutView==1);
         playerDataVisible=s.PlayerDataVisible;playerData.Opponent=s.OpponentData;playerData.Selected=s.SelectedPlayer;playerData.Page=s.RosterViewVersion==0&&s.RosterSource!=2?s.PlayerDataPage switch{1=>3,2=>4,_=>0}:s.PlayerDataPage;playerData.Source=s.RosterSource<0?(s.OpponentData?1:0):s.RosterSource;playerData.SelectedReserve=s.SelectedReserve;standingsVisible=s.StandingsVisible;if(standingsVisible)playerDataVisible=false;
         playerData.SelectedPitcher=s.SelectedPitcher;playerData.SelectedMember=s.RosterViewVersion==0?match.PlayerIndex(playerData.Source==1?!match.Fixture.FocusAtHome:match.Fixture.FocusAtHome,s.SelectedPlayer):s.SelectedMember;
+        if(!standingsVisible&&(playerDataVisible||browserView is LowerView.BattingOrder or LowerView.Pitchers)){
+            playerDataVisible=true;var section=PlayerDataPanel.RestoredSection(s.BrowserView,playerData.Source,playerData.Page);playerData.SelectSection(section,preserve:true);browserView=section;
+        }
         clubData.ClubId=s.ClubDataClub;clubData.Group=s.ClubDataGroup;clubData.Selected=s.ClubDataSelected;
     }
     private bool TrySave()

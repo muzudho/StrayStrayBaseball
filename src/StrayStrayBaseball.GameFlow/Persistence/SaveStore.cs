@@ -31,7 +31,7 @@ public sealed class SaveStore(string path)
             !double.IsFinite(s.ResultsAge) || s.ResultsAge is <0 or >3600 ||
             !float.IsFinite(s.IntroAge) || s.IntroAge is <0 or >7 ||
             !float.IsFinite(s.BroadcastSeconds) || s.BroadcastSeconds is <0 or >11.2f ||
-            s.RosterViewVersion is <0 or >1 || s.SelectedPitcher<0 || s.SelectedPitcher>=PlayerDirectory.Count || s.SelectedMember<0 || s.SelectedMember>=PlayerDirectory.Count || s.ClubDataClub<0 || s.ClubDataClub>=Clubs.All.Count || s.ClubDataGroup is <0 or >2 || s.ClubDataSelected is <0 or >25 || s.CameraFocus is <0 or >11 || s.BrowserView is <0 or >6 || s.Stadium<0 || s.Stadium>=StadiumDirectory.All.Count || s.VenueView is <0 or >4 || s.DugoutView is <0 or >2 || s.SelectedPlayer is <0 or >8 || s.PlayerDataPage is <0 or >4 || s.RosterSource is <-1 or >2 || s.SelectedReserve is <0 or >6 ||
+            s.RosterViewVersion is <0 or >1 || s.SelectedPitcher<0 || s.SelectedPitcher>=PlayerDirectory.Count || s.SelectedMember<0 || s.SelectedMember>=PlayerDirectory.Count || s.ClubDataClub<0 || s.ClubDataClub>=Clubs.All.Count || s.ClubDataGroup is <0 or >2 || s.ClubDataSelected is <0 or >25 || s.CameraFocus is <0 or >11 || s.BrowserView is <0 or >8 || s.Stadium<0 || s.Stadium>=StadiumDirectory.All.Count || s.VenueView is <0 or >4 || s.DugoutView is <0 or >2 || s.SelectedPlayer is <0 or >8 || s.PlayerDataPage is <0 or >4 || s.RosterSource is <-1 or >2 || s.SelectedReserve is <0 or >6 ||
             (s.ActivePlay && s.Match.LastEvent is null) || (s.IntroActive && s.Playing))
             throw new InvalidDataException("Invalid SSB save.");
         var schedule=new SeriesSchedule();schedule.Restore(s.CompletedGames,s.League);

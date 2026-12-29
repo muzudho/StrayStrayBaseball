@@ -598,5 +598,6 @@
   "spinHabitTop": "上側に当てがち",
   "spinHabitBack": "下側に当てがち",
   "spinHabitSide": "横をこすりがち",
-  "spinHabitLow": "中心を捉えがち"
+  "spinHabitLow": "中心を捉えがち",
+  "quickRosterDetail": "{0} / 個人データ"
 }
