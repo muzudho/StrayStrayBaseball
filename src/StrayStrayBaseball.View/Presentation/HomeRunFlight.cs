@@ -17,7 +17,12 @@ public static class HomeRunFlight
     }
     public static Vector3 Landing => SeatPosition(LandingRow, LandingColumn) + Vector3.Up * .9f;
 
-    public static Vector3 BallAt(float seconds)
+    public static Vector3 BallAt(float seconds,float? angle=null){
+        var ball=OriginalBallAt(seconds);
+        return angle is {} a&&seconds>=ContactTime?Vector3.Transform(ball,Rotation(a)):ball;
+    }
+    private static Matrix Rotation(float angle)=>Matrix.CreateRotationY(-MathHelper.ToRadians(angle-TimingRules.Bearing(Landing)));
+    private static Vector3 OriginalBallAt(float seconds)
     {
         if (seconds < ContactTime)
             return Vector3.Lerp(new(0, 1.8f, -18.4f), new(0, 1.1f, 0), Math.Clamp(seconds / ContactTime, 0, 1));
@@ -32,7 +37,13 @@ public static class HomeRunFlight
         return ball;
     }
 
-    public static (Vector3 Position, Vector3 Target, float Fov) CameraAt(float seconds)
+    public static (Vector3 Position, Vector3 Target, float Fov) CameraAt(float seconds,float? angle=null){
+        var camera=OriginalCameraAt(seconds);
+        if(angle is not {} a||seconds<1.55f)return camera;
+        var rotation=Rotation(a);
+        return(Vector3.Transform(camera.Position,rotation),Vector3.Transform(camera.Target,rotation),camera.Fov);
+    }
+    private static (Vector3 Position, Vector3 Target, float Fov) OriginalCameraAt(float seconds)
     {
         if (seconds < 1.55f) return (new(0, 4.5f, -55), new(0, 1.2f, 0), 28);
         var ball = BallAt(seconds);

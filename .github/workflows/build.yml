@@ -23,6 +23,7 @@ jobs:
             Add-WindowsCapability -Online -Name 'Language.Fonts.Jpan~~~und-JPAN~0.0.1.0' -ErrorAction Stop
           }
       - run: dotnet build src/StrayStrayBaseball -c Release
+      - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --timing-test
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --simulate
       - run: dotnet run --project tools/FontCheck -c Release --no-build -- --self-test
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --trajectory-test

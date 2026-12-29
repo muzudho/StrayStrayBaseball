@@ -129,6 +129,10 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
                 p.Movements.Any(m=>m.Slot is <0 or >8 || m.From is <0 or >3 || m.To<m.From || m.To>4) ||
                 p.AwayScoreBefore<0 || p.HomeScoreBefore<0 || p.AwayScoreBefore>state.AwayScore || p.HomeScoreBefore>state.HomeScore)
                 throw new InvalidDataException("Invalid saved animation event.");
+            if(p.Timing is {} timing){
+                if(p.Change is not null||p.FoulCatch is not null||p.Kind is PlayKind.Steal or PlayKind.CaughtStealing)throw new InvalidDataException("Unexpected timing metadata.");
+                TimingRules.Validate(timing);
+            }
             if(p.FoulCatch is {} foul){if(state.ParkVersion==0||p.GroundBall is not null)throw new InvalidDataException("Unexpected foul catch rules.");FoulCatchRules.Validate(foul,fixture.Home.Id,p.Kind);}
             if(p.GroundBall is {} ground){if(state.SurfaceVersion==0)throw new InvalidDataException("Legacy match contains new surface rules.");GroundBallTrajectory.Validate(ground,fixture.Home.Id,p.Kind);}
             if(p.Kind==PlayKind.PitchingChange){
@@ -174,6 +178,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
         if(foul is not null){Resolve(PlayKind.FlyOut,foul:foul);return;}
         var surface=SurfaceVersion==0?new GroundBallResult(kind,null):GroundBallGenerator.Create(kind,Fixture.Home.Id,playNumber+1,random);
         Resolve(surface.Kind,surface.Path);
+        LastEvent=LastEvent! with{Timing=PitchTimingGenerator.Create(this,LastEvent!,random.State)};
     }
     // Deterministic fixtures for motion/rules checks; never called by normal input.
     internal void ResolveForCheck(PlayKind kind,GroundBallPath? ground=null,FoulCatchPath? foul=null)

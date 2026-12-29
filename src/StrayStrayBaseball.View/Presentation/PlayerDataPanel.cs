@@ -160,9 +160,10 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
         var row=PlayerDataView.MemberRow(match,club,member,play,age);var body=Clubs.Player(club,member);
         Cell($"#{row.Profile.Number:00}  {ui[row.Profile.NameKey]}",16,359,374,Mint,18);
         Cell(ui[match.PartialStatistics?"detailPartial":"detailCurrent"],405,359,375,Gold);
-        var fields=new (string Key,string Value)[]{("dataJob",ui[row.Profile.OccupationKey]),("dataPosition",ui[row.Profile.PositionKey]),("dataOrder",row.Profile.BattingOrder>0?row.Profile.BattingOrder.ToString():"―"),("dataState",ui[row.StateKey]),("detailPAHit",$"{row.Stats.PlateAppearances} / {row.Stats.Hits}"),("detailRunSteal",$"{row.Stats.Runs} / {row.Stats.Steals}"),("detailBodyHeight",body.Height.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),("detailBodyWidth",body.Width.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),("detailBodyType",ui[body.Robot?"detailRobot":body.Female?"detailFemale":"detailHuman"]),("detailIdentifier",row.Profile.Id)};
+        var timing=TimingRules.Profile(club.Id,member);
+        var fields=new (string Key,string Value)[]{("dataJob",ui[row.Profile.OccupationKey]),("dataPosition",ui[row.Profile.PositionKey]),("dataOrder",row.Profile.BattingOrder>0?row.Profile.BattingOrder.ToString():"―"),("dataState",ui[row.StateKey]),("detailPAHit",$"{row.Stats.PlateAppearances} / {row.Stats.Hits}"),("detailRunSteal",$"{row.Stats.Runs} / {row.Stats.Steals}"),("detailBodyHeight",body.Height.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),("detailBodyWidth",body.Width.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),("detailBodyType",ui[body.Robot?"detailRobot":body.Female?"detailFemale":"detailHuman"]),("detailIdentifier",row.Profile.Id),("timingBatProfile",$"{ui[timing.Batting==BatSide.Left?"timingLeft":timing.Batting==BatSide.Switch?"timingSwitch":"timingRight"]} / {timing.WaitingKph} km/h"),("timingPitchProfile",$"{Math.Max(100,timing.MaxKph-18)}–{timing.MaxKph} km/h")};
         for(var i=0;i<fields.Length;i++){var x=i%2==0?16:405;var y=392+i/2*18;Cell(ui[fields[i].Key],x,y,140,Gold);Cell(fields[i].Value,x+142,y,235);}
-        Cell(ui["detailModelNote"],16,490,774,null,11);
+        Cell(ui["timingModelNote"],16,503,774,null,10);
     }
     private void DrawBench(SpriteBatch batch,Match match,Club club,SeriesSchedule? schedule){
         var home=club.Id==match.Fixture.Home.Id;bench=Enumerable.Range(0,PlayerDirectory.Count).Except(match.Lineup(home)).ToArray();

@@ -17,9 +17,15 @@ internal static class PlayMotion
     public static float ActionSeconds(PlayEvent p)=>PlayTiming.ActionSeconds(p);
     public static float Duration(PlayEvent p)=>PlayTiming.Duration(p);
     public static bool IsExchange(PlayEvent? p,float age)=>p is {HalfEnded:true} && age>=ActionSeconds(p);
-    public static int Fielder(PlayEvent p)=>p.FoulCatch?.FielderSlot??p.GroundBall?.FielderSlot??(p.Kind==PlayKind.GroundOut?(p.Number%2==0?3:4)
+    public static int Fielder(PlayEvent p)=>p.Timing is {} timing && p.Kind is PlayKind.GroundOut or PlayKind.FlyOut or PlayKind.Single or PlayKind.Double
+        ? p.Kind==PlayKind.GroundOut || p.GroundBall?.FielderSlot is 3 or 4 ? timing.AngleDegrees<-12?2:timing.AngleDegrees>12?3:4 : timing.AngleDegrees<-12?7:timing.AngleDegrees>12?5:6
+        :p.FoulCatch?.FielderSlot??p.GroundBall?.FielderSlot??(p.Kind==PlayKind.GroundOut?(p.Number%2==0?3:4)
         :p.Kind==PlayKind.FlyOut?5+p.Number%3:p.Number%2==0?5:7);
-    public static Vector3 FieldTarget(PlayEvent p)
+    public static Vector3 FieldTarget(PlayEvent p){
+        var target=OriginalTarget(p);
+        return p.Timing is {} timing?TimingRules.Redirect(target,timing.AngleDegrees):target;
+    }
+    private static Vector3 OriginalTarget(PlayEvent p)
     {
         if(p.FoulCatch is {} foul)return new(foul.X,0,foul.Z);
         if(p.GroundBall is {} ground)return ground.Target();
@@ -27,7 +33,7 @@ internal static class PlayMotion
         return p.Kind switch
         {
             PlayKind.GroundOut=>new(side*12,0,-27),
-            PlayKind.FlyOut=>Fielders[Fielder(p)]+new Vector3(side*7,0,9),
+            PlayKind.FlyOut=>Fielders[5+p.Number%3]+new Vector3(side*7,0,9),
             PlayKind.Double=>new(side*46,0,-84),
             _=>new(side*28,0,-59)
         };
@@ -260,7 +266,7 @@ internal static class PlayMotion
     }
     private static Vector3 Ball(PlayEvent play,float age,float pickup,int stadium)
     {
-        if(play.Kind==PlayKind.HomeRun)return HomeRunFlight.BallAt(Math.Min(HomeRunFlight.Duration,age+1.2f));
+        if(play.Kind==PlayKind.HomeRun)return HomeRunFlight.BallAt(Math.Min(HomeRunFlight.Duration,age+1.2f),play.Timing?.AngleDegrees);
         if(play.Kind is PlayKind.Steal or PlayKind.CaughtStealing)
         {
             var move=play.Movements[0];
@@ -270,7 +276,10 @@ internal static class PlayMotion
             return Vector3.Lerp(new(0,1.2f,1.5f),Bases[move.To]+Vector3.Up*1.1f,t)+Vector3.Up*MathF.Sin(t*MathF.PI)*1.0f;
         }
         if(play.Kind==PlayKind.Strikeout)return new(0,1.2f,1.5f);
-        if(play.GroundBall is {} ground&&age<pickup)return GroundBallTrajectory.Sample(ground,age,stadium);
+        if(play.GroundBall is {} ground&&age<pickup){
+            var ball=GroundBallTrajectory.Sample(ground,age,stadium);
+            return play.Timing is {} timing?Vector3.Transform(ball,Matrix.CreateRotationY(-MathHelper.ToRadians(timing.AngleDegrees-TimingRules.Bearing(ground.Target())))):ball;
+        }
         var target=FieldTarget(play)+Vector3.Up*(play.Kind==PlayKind.FlyOut?1.4f:play.GroundBall is not null?GroundBallTrajectory.RestHeight:.2f);
         if(age<pickup)
         {
