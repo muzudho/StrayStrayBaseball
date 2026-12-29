@@ -6,7 +6,7 @@ internal sealed class StaffFigures : IDisposable
 {
     private readonly GraphicsDevice device;
     private readonly BasicEffect effect;
-    private readonly VertexBuffer cube,sphere,cylinder;
+    private readonly VertexBuffer cube,sphere,cylinder,scorePages,scoreCover;
     public StaffFigures(GraphicsDevice device){
         this.device=device;effect=new(device){VertexColorEnabled=true,LightingEnabled=false};
         var m=new WorldMesh();m.Box(Vector3.Zero,Vector3.One,Color.White);
@@ -15,6 +15,13 @@ internal sealed class StaffFigures : IDisposable
         sphere=new(device,typeof(VertexPositionColor),round.Vertices.Count,BufferUsage.WriteOnly);sphere.SetData(round.Vertices.ToArray());
         var tube=new WorldMesh();tube.Cylinder(new(0,-.5f,0),.5f,1,Color.White);
         cylinder=new(device,typeof(VertexPositionColor),tube.Vertices.Count,BufferUsage.WriteOnly);cylinder.SetData(tube.Vertices.ToArray());
+        // Shared pages and cover/grid: two draws replace seven separate book boxes.
+        VertexBuffer BookBuffer(WorldMesh mesh){var buffer=new VertexBuffer(device,typeof(VertexPositionColor),mesh.Vertices.Count,BufferUsage.WriteOnly);buffer.SetData(mesh.Vertices.ToArray());return buffer;}
+        var pages=new WorldMesh();pages.Box(new(0,.99f,.44f),new(.60f,.055f,.40f),Color.White);scorePages=BookBuffer(pages);
+        var cover=new WorldMesh();cover.Box(new(0,.95f,.44f),new(.64f,.025f,.44f),Color.White);
+        foreach(var x in new[]{-.16f,0,.16f})cover.Box(new(x,1.022f,.44f),new(.008f,.007f,.35f),Color.White);
+        foreach(var z in new[]{.34f,.44f,.54f})cover.Box(new(0,1.022f,z),new(.55f,.007f,.008f),Color.White);
+        scoreCover=BookBuffer(cover);
     }
     public void Draw(StaffActor actor,Matrix view,Matrix projection){
         effect.View=view;effect.Projection=projection;
@@ -59,9 +66,8 @@ internal sealed class StaffFigures : IDisposable
             // Ponytail, open scorebook with a visible grid, and pencil.
             Box(new(0,1.83f,-.21f),new(.36f,.37f,.12f),new Color(69,42,56),torso);
             Box(new(.16f,1.63f,-.28f),new(.18f,.46f,.19f),new Color(69,42,56),torso);
-            Box(new(0,.99f,.44f),new(.60f,.055f,.40f),new Color(249,238,202),torso);
-            foreach(var x in new[]{-.16f,0,.16f})Box(new(x,1.022f,.44f),new(.008f,.007f,.35f),cap,torso);
-            foreach(var z in new[]{.34f,.44f,.54f})Box(new(0,1.022f,z),new(.55f,.007f,.008f),cap,torso);
+            void Book(VertexBuffer buffer,Color color){device.SetVertexBuffer(buffer);effect.World=torso;effect.DiffuseColor=color.ToVector3();foreach(var pass in effect.CurrentTechnique.Passes){pass.Apply();device.DrawPrimitives(PrimitiveType.TriangleList,0,buffer.VertexCount/3);}}
+            Book(scorePages,new Color(249,238,202));Book(scoreCover,cap);
             Box(new(.22f,1.09f,.43f),new(.025f,.20f,.025f),new Color(234,184,64),torso);
         }
         if(actor.Role==StaffRole.Owner&&rounded){
@@ -78,5 +84,5 @@ internal sealed class StaffFigures : IDisposable
             foreach(var y in new[]{1.69f,1.79f,1.9f})Box(new(0,y,.26f),new(.46f,.025f,.035f),trim,torso);
         }
     }
-    public void Dispose(){cube.Dispose();sphere.Dispose();cylinder.Dispose();effect.Dispose();}
+    public void Dispose(){cube.Dispose();sphere.Dispose();cylinder.Dispose();scorePages.Dispose();scoreCover.Dispose();effect.Dispose();}
 }
