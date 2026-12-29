@@ -192,11 +192,7 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
         var registered=PitcherDataView.Rows(match,club,play,age).Any(p=>p.Profile.Id==row.Profile.Id);
         Cell($"#{row.Profile.Number:00}  {ui[row.Profile.NameKey]}",16,359,374,Mint,18);
         Cell(ui[match.PartialStatistics?"detailPartial":"detailCurrent"],405,359,375,Gold);
-        batch.Draw(pixel,new Rectangle(14,385,374,112),new Color(35,38,60));batch.Draw(pixel,new Rectangle(403,385,381,112),new Color(35,38,60));
-        Cell(ui["personalBatHeading"],24,388,354,Mint,14);Cell(ui["personalPitchHeading"],413,388,360,Mint,14);
-        var batting=new (string,string)[]{("personalStance",ui[timing.Batting==BatSide.Left?"timingLeft":timing.Batting==BatSide.Switch?"timingSwitch":"timingRight"]),("personalWait",$"{timing.WaitingKph} km/h"),("personalContactMs",ui.Format("personalMilliseconds",TimingRules.ArrivalMs(timing.WaitingKph).ToString("0",System.Globalization.CultureInfo.InvariantCulture))),("personalTimingSpread",$"±{TimingRules.TimingJitterMs} ms")};
-        var pitching=new (string,string)[]{("personalPitchStatus",ui[registered?"personalRegistered":"personalReserve"]),("timingPitchProfile",$"{Math.Max(100,timing.MaxKph-18)}–{timing.MaxKph} km/h"),("personalMaximum",$"{timing.MaxKph} km/h"),("dataJob",ui[row.Profile.OccupationKey])};
-        for(var i=0;i<4;i++){var y=411+i*21;Cell(ui[batting[i].Item1],24,y,140,Gold,11);Cell(batting[i].Item2,169,y,210,null,12);Cell(ui[pitching[i].Item1],413,y,142,Gold,11);Cell(pitching[i].Item2,560,y,214,null,12);}
+        PersonalAbilityCards.Draw(batch,pixel,text,ui,timing,registered?"personalRegistered":"personalReserve",row.Profile.OccupationKey);
         Cell(ui.Format("personalLiveStats",ui[row.StateKey],row.Stats.PlateAppearances,row.Stats.Hits,row.Stats.Runs,row.Stats.Steals),16,498,765,Gold,11);
     }
     private void DrawBench(SpriteBatch batch,Match match,Club club,SeriesSchedule? schedule){

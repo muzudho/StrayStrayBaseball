@@ -408,7 +408,7 @@
   "dataFielders": "野手",
   "pitchUnknown": "履歴不明（旧セーブ）",
   "roleInterpreter": "通訳",
-  "clubDataHelp": "←→：一軍・二軍・首脳陣　↑↓：選択・スクロール　T：球団切替",
+  "clubDataHelp": "↑↓・ホイール・バー：スクロール　Enter：個人データ　Esc：戻る",
   "pitchPreparing": "現在の投手・登板準備",
   "originLocal": "地元圏（国名未設定）",
   "pitchCurrent": "登板中",
@@ -567,7 +567,7 @@
   "personalOpen": "個人データ →",
   "personalBack": "← 一覧に戻る",
   "personalListHelp": "行クリック／↑↓で選択＋Enter：個人データ　左右：一覧切替　T：チーム切替",
-  "personalDetailHelp": "Enter／一覧に戻る：元の一覧へ　↑↓：選手切替　T：チーム切替",
+  "personalDetailHelp": "Esc／Enter：元の一覧へ　↑↓：選手切替　T：チーム切替",
   "personalBatHeading": "打者のタイミング",
   "personalPitchHeading": "投手としての球速",
   "personalStance": "打席",
@@ -579,5 +579,14 @@
   "personalRegistered": "登板対象・登板履歴あり",
   "personalReserve": "投手配置時の予備値",
   "personalMaximum": "最高球速",
-  "personalLiveStats": "現在：{0}　｜　この試合：打席 {1}　安打 {2}　得点 {3}　盗塁 {4}"
+  "personalLiveStats": "現在：{0}　｜　この試合：打席 {1}　安打 {2}　得点 {3}　盗塁 {4}",
+  "clubScrollUp": "▲",
+  "clubScrollDown": "▼",
+  "clubVisibleRange": "表示 {0}–{1} / {2} 人",
+  "clubAbilityUnset": "未設定",
+  "clubFarmAbility": "二軍登録（未設定）",
+  "clubFarmUnsetNote": "二軍選手の打撃・投球能力は、まだ設定されていません。",
+  "clubPersonalTitle": "球団の個人データ",
+  "clubPersonalNoMatch": "この球団は現在表示中の試合に出場していません。能力値を表示しています。",
+  "clubPersonalHelp": "Esc／一覧に戻る：球団一覧へ　スクロール位置と選択を保持します。"
 }
