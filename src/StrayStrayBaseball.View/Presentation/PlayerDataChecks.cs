@@ -72,6 +72,11 @@ public static class PlayerDataChecks
         m.ResolveForCheck(PlayKind.Strikeout);m.ResolveForCheck(PlayKind.PitchingChange);var play=m.LastEvent!;
         var before=PitcherDataView.Rows(m,club,play,13);var after=PitcherDataView.Rows(m,club,play,14);
         if(before.Single(p=>p.Profile.Number==1).StateKey!="pitchCurrent"||after.Single(p=>p.Profile.Number==1).StateKey!="pitchUsed"||after.Single(p=>p.Profile.Number==10).StateKey!="pitchPreparing")throw new Exception("Relief roster timing differs.");
+        var captured=JsonSerializer.Serialize(m.Capture());
+        var outgoingBefore=PlayerDataView.MemberRow(m,club,0,play,13);
+        var outgoingAfter=PlayerDataView.MemberRow(m,club,0,play,14);
+        var incomingAfter=PlayerDataView.MemberRow(m,club,9,play,14);
+        if(outgoingBefore.Profile.BattingOrder!=1||outgoingAfter.Profile.BattingOrder!=0||outgoingAfter.Profile.PositionKey!="posReserve"||outgoingAfter.StateKey!="pitchUsed"||incomingAfter.Profile.BattingOrder!=1||captured!=JsonSerializer.Serialize(m.Capture()))throw new Exception("Member detail did not reconcile with the visible pitching lineup.");
         m.ResolveForCheck(PlayKind.Strikeout);
         if(!m.PitchingOrder(true).SequenceEqual(new[]{0,9})||PitcherDataView.Rows(m,club,null,0).Single(p=>p.Profile.Number==10).StateKey!="pitchCurrent")throw new Exception("Actual pitcher appearance was not recorded.");
         var pagePanel=new PlayerDataPanel(null!,null!,null!,null!){Page=2,Selected=7};pagePanel.Move(1);if(pagePanel.Selected!=8)throw new Exception("Fielder selection lost catcher position.");

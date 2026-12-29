@@ -6,6 +6,15 @@ namespace StrayStrayBaseball.Presentation;
 public sealed record LivePlayerRow(PlayerProfile Profile,string StateKey,PlayerStats Stats);
 public static class PlayerDataView
 {
+    public static LivePlayerRow MemberRow(Match match,Club club,int member,PlayEvent? play,float age)
+    {
+        var home=club.Id==match.Fixture.Home.Id;
+        var slot=Enumerable.Range(0,9).FirstOrDefault(i=>match.PlayerIndex(home,i,play,age)==member,-1);
+        if(slot>=0)return Row(match,club,slot,play,age);
+        var profile=PlayerDirectory.Get(club,member) with{BattingOrder=0,PositionKey="posReserve"};
+        var pitcher=PitcherDataView.Rows(match,club,play,age).FirstOrDefault(p=>p.Profile.Id==profile.Id);
+        return new(profile,pitcher?.StateKey??"rowBench",match.IndividualStatistics(home,member));
+    }
     public static LivePlayerRow Row(Match match,Club club,int slot,PlayEvent? play,float age)
     {
         var home=club.Id==match.Fixture.Home.Id;
@@ -141,11 +150,11 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
         if(!match.CompletePitchingHistory)Cell(ui["pitchLegacyNote"],14,503,925,Gold,10);
     }
     private void DrawDetail(SpriteBatch batch,Match match,Club club,PlayEvent? play,float age){
-        var member=Math.Clamp(SelectedMember,0,PlayerDirectory.Count-1);var home=club.Id==match.Fixture.Home.Id;var slot=Enumerable.Range(0,9).FirstOrDefault(i=>match.PlayerIndex(home,i,play,age)==member,-1);
-        var row=slot>=0?PlayerDataView.Row(match,club,slot,play,age):new LivePlayerRow(PlayerDirectory.Get(club,member),"rowBench",match.IndividualStatistics(home,member));var body=Clubs.Player(club,member);
+        var member=Math.Clamp(SelectedMember,0,PlayerDirectory.Count-1);
+        var row=PlayerDataView.MemberRow(match,club,member,play,age);var body=Clubs.Player(club,member);
         Cell($"#{row.Profile.Number:00}  {ui[row.Profile.NameKey]}",16,359,455,Mint,18);
         Cell(ui[match.PartialStatistics?"detailPartial":"detailCurrent"],490,359,448,Gold);
-        var fields=new (string Key,string Value)[]{("dataJob",ui[row.Profile.OccupationKey]),("dataPosition",ui[row.Profile.PositionKey]),("dataOrder",row.Profile.BattingOrder.ToString()),("dataState",ui[row.StateKey]),("detailPAHit",$"{row.Stats.PlateAppearances} / {row.Stats.Hits}"),("detailRunSteal",$"{row.Stats.Runs} / {row.Stats.Steals}"),("detailBodyHeight",body.Height.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),("detailBodyWidth",body.Width.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),("detailBodyType",ui[body.Robot?"detailRobot":body.Female?"detailFemale":"detailHuman"]),("detailIdentifier",row.Profile.Id)};
+        var fields=new (string Key,string Value)[]{("dataJob",ui[row.Profile.OccupationKey]),("dataPosition",ui[row.Profile.PositionKey]),("dataOrder",row.Profile.BattingOrder>0?row.Profile.BattingOrder.ToString():"―"),("dataState",ui[row.StateKey]),("detailPAHit",$"{row.Stats.PlateAppearances} / {row.Stats.Hits}"),("detailRunSteal",$"{row.Stats.Runs} / {row.Stats.Steals}"),("detailBodyHeight",body.Height.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),("detailBodyWidth",body.Width.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),("detailBodyType",ui[body.Robot?"detailRobot":body.Female?"detailFemale":"detailHuman"]),("detailIdentifier",row.Profile.Id)};
         for(var i=0;i<fields.Length;i++){var x=i%2==0?16:490;var y=392+i/2*18;Cell(ui[fields[i].Key],x,y,180,Gold);Cell(fields[i].Value,x+182,y,264);}
         Cell(ui["detailModelNote"],16,490,925,null,11);
     }
