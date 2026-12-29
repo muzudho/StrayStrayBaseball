@@ -9,6 +9,7 @@ public static class TournamentChecks
     }
     public static SeriesSchedule AtPhase(int phase){var s=new SeriesSchedule();for(var i=0;i<100&&s.Phase!=phase;i++)s.Complete(FinishCurrent(s,i));return s;}
     public static void Run(){
+        ExtraInningChecks.Run();
         if(typeof(Match).Assembly.GetReferencedAssemblies().Any(a=>a.Name is "StrayStrayBaseball.View" or "StrayStrayBaseball.GameFlow" or "StrayStrayBaseball.Core"))throw new Exception("Engine depends on flow or rendering.");
         var schedule=new SeriesSchedule();var rain=0;var broadcast=0;
         for(var turn=0;turn<198;turn++){

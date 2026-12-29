@@ -27,12 +27,14 @@ public sealed class ScoreboardPanel(Texture2D pixel, JapaneseTextRenderer text, 
         Label(ui[match.Fixture.Away.ShortKey], 36, 17, 163, 16, 12, cream);
         clubs.Badge(batch, match.Fixture.Home, new Rectangle(13,panel.Y+34,18,16));
         Label(ui[match.Fixture.Home.ShortKey], 36, 33, 163, 17, 12, cream);
-        for (var inning = 0; inning < 9; inning++)
+        var firstInning=Math.Max(0,inningNow-9);
+        for (var column = 0; column < 9; column++)
         {
-            var x = 205 + inning * 31;
+            var inning=firstInning+column;
+            var x = 205 + column * 31;
             Label((inning + 1).ToString(), x + 8, 3, 26, 14, 11, gold);
-            var awayPlayed = !match.Fixture.Rainout&&(finished || inning < inningNow);
-            var homePlayed = !match.Fixture.Rainout&&(finished || inning < inningNow - 1 || (inning == inningNow - 1 && bottomNow));
+            var awayPlayed = !match.Fixture.Rainout&&(inning < inningNow);
+            var homePlayed = !match.Fixture.Rainout&&(inning < inningNow - 1 || (inning == inningNow - 1 && bottomNow));
             Label(awayPlayed ? (match.AwayInnings[inning]-(pending&&inning==play!.Inning-1?match.AwayScore-awayScore:0)).ToString() : ui["boardUnplayed"], x + 6, 17, 28, 16, 12, cream);
             Label(homePlayed ? (match.HomeInnings[inning]-(pending&&inning==play!.Inning-1?match.HomeScore-homeScore:0)).ToString() : ui["boardUnplayed"], x + 6, 33, 28, 17, 12, cream);
             if (inning == inningNow - 1 && !finished)

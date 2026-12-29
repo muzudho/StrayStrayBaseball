@@ -38,8 +38,8 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
     public int Outs { get; private set; }
     public int HomeScore { get; private set; }
     public int AwayScore { get; private set; }
-    public int[] AwayInnings { get; } = new int[9];
-    public int[] HomeInnings { get; } = new int[9];
+    public int[] AwayInnings { get; } = new int[12];
+    public int[] HomeInnings { get; } = new int[12];
     public bool[] Bases { get; } = new bool[3];
     public int[] BaseRunners { get; } = [-1,-1,-1];
     public int BatterSlot => Bottom ? homeBatter : awayBatter;
@@ -57,15 +57,15 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
         new(statsSince,baselineHome,baselineAway,(PlayerStats[])homeStats.Clone(),(PlayerStats[])awayStats.Clone()),new(Pitcher(true),Pitcher(false)),new((int[])homeOrder.Clone(),(int[])awayOrder.Clone(),usedHome.Order().ToArray(),usedAway.Order().ToArray(),homeRelief,awayRelief));
     public static Match Restore(MatchState state,Fixture fixture)
     {
-        if(state.RandomVersion!=1 || state.RandomState==0 || state.Inning is <1 or >9 ||
+        if(state.RandomVersion!=1 || state.RandomState==0 || state.Inning is <1 or >12 ||
             state.Outs is <0 or >2 || state.HomeBatter is <0 or >8 || state.AwayBatter is <0 or >8 ||
             state.HomeScore<0 || state.AwayScore<0 || state.PlayNumber<0 ||
-            state.HomeInnings?.Length!=9 || state.AwayInnings?.Length!=9 || state.BaseRunners?.Length!=3 ||
+            state.HomeInnings is null || state.AwayInnings is null || !new[]{9,12}.Contains(state.HomeInnings.Length) || state.AwayInnings.Length!=state.HomeInnings.Length || state.Inning>state.HomeInnings.Length || state.BaseRunners?.Length!=3 ||
             state.HomeInnings.Any(x=>x<0) || state.AwayInnings.Any(x=>x<0) ||
             state.HomeInnings.Sum(x=>(long)x)!=state.HomeScore || state.AwayInnings.Sum(x=>(long)x)!=state.AwayScore ||
             state.BaseRunners.Any(x=>x is <-1 or >8) ||
             state.BaseRunners.Where(x=>x>=0).Distinct().Count()!=state.BaseRunners.Count(x=>x>=0) ||
-            (state.Finished && (state.Inning!=9 || !state.Bottom)))
+            (state.Finished && (state.Inning<9 || !state.Bottom)))
             throw new InvalidDataException("Invalid match state.");
         var result=new Match(7,fixture);
         result.random.State=state.RandomState;result.Inning=state.Inning;result.Bottom=state.Bottom;
@@ -98,7 +98,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
             throw new InvalidDataException("Unknown saved play.");
         if(state.LastEvent is {} p)
         {
-            if(!Enum.IsDefined(p.Kind) || p.Number!=state.PlayNumber || p.Inning is <1 or >9 ||
+            if(!Enum.IsDefined(p.Kind) || p.Number!=state.PlayNumber || p.Inning is <1 or >12 ||
                 p.BatterSlot is <0 or >8 || p.OutsBefore is <0 or >2 ||
                 p.BeforeRunners?.Length!=3 || p.AfterRunners?.Length!=3 || p.Movements is null || p.Movements.Count>4 ||
                 p.BeforeRunners.Concat(p.AfterRunners).Any(x=>x is <-1 or >8) ||
@@ -233,8 +233,9 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
         if(halfEnded)
         {
             Outs=0;Array.Clear(Bases);Array.Fill(BaseRunners,-1);
-            if(battingHome&&inning==9){Finished=true;LastPlay="FULL TIME";}
-            else{if(battingHome)Inning++;Bottom=!Bottom;}
+            if(battingHome&&inning>=9&&(HomeScore!=AwayScore||inning==12)){Finished=true;LastPlay="FULL TIME";}
+            else{if(battingHome)Inning++;Bottom=!Bottom;
+                if(Inning>=10){var next=BatterSlot;BaseRunners[0]=(next+8)%9;BaseRunners[1]=(next+7)%9;Bases[0]=Bases[1]=true;}}
         }
         LastEvent=new(++playNumber,kind,battingHome,inning,outs,batter,before,after,
             movements.AsReadOnly(),halfEnded,Finished,awayScore,homeScore);
