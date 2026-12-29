@@ -68,6 +68,14 @@ public sealed class BaseballScene : IDisposable
                 ballMesh.Quad(Point(latitude, longitude), Point(latitude + 1, longitude),
                     Point(latitude + 1, longitude + 1), Point(latitude, longitude + 1), Color.White);
             }
+        // Bake a soft highlight once: the broadcast ball stays bright, but reads as a sphere.
+        var ballLight = Vector3.Normalize(new Vector3(-.4f, .8f, .5f));
+        for (var i = 0; i < ballMesh.Vertices.Count; i++)
+        {
+            var vertex = ballMesh.Vertices[i];
+            var brightness = .72f + .28f * Math.Max(0, Vector3.Dot(vertex.Position, ballLight));
+            ballMesh.Vertices[i] = new(vertex.Position, WorldMesh.Shade(Color.White, brightness));
+        }
         sphere = Buffer(ballMesh);
         var batMesh = new WorldMesh();
         batMesh.Box(new(0, 0, 0), new(.12f, 1.3f, .12f), new Color(230, 173, 94));
