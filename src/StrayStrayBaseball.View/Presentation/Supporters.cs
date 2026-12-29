@@ -10,9 +10,26 @@ internal sealed class Supporters:IDisposable
         VertexBuffer Create(WorldMesh m){var b=new VertexBuffer(device,typeof(VertexPositionColor),m.Vertices.Count,BufferUsage.WriteOnly);b.SetData(m.Vertices.ToArray());return b;}
         var body=new WorldMesh();body.Box(new(0,.7f,0),new(.8f,1.4f,.6f),Clubs.Moonstrays.Primary);body.Box(new(0,1.65f,0),new(.55f),new(236,190,156));fan=Create(body);
         var cloth=new WorldMesh();cloth.Box(new(0,3,0),new(.1f,6,.1f),new(227,207,167));cloth.Quad(new(0,5.9f,0),new(5,5.4f,0),new(5,2.8f,0),new(0,3.4f,0),Clubs.Moonstrays.Primary);
-        cloth.Box(new(2.3f,4.4f,.08f),new(1.2f,1.2f,.1f),Clubs.Moonstrays.Accent);flag=Create(cloth);
+        MoonEmblem(cloth);flag=Create(cloth);
         var d=new WorldMesh();d.Box(new(0,.8f,0),new(1.4f,.8f,1.4f),new(159,81,65));d.Box(new(0,1.23f,0),new(1.5f,.08f,1.5f),new(246,226,178));drum=Create(d);
         var s=new WorldMesh();s.Box(new(0,.65f,0),new(.12f,1.3f,.12f),new(233,200,153));stick=Create(s);
+    }
+    // Two thin faces keep the gold crescent readable from either side of the waving cloth.
+    // Geometry is generated once and shared by all five flags.
+    private static void MoonEmblem(WorldMesh mesh){
+        const float outer=.95f,inner=.84f,offset=.38f;
+        var intersection=(outer*outer-inner*inner+offset*offset)/(2*offset);
+        var outerTip=MathF.Acos(intersection/outer);
+        var innerTip=MathF.Acos((intersection-offset)/inner);
+        foreach(var z in new[]{-.025f,.025f}){
+            Vector3 Point(int step,bool cutout){
+                var tip=cutout?innerTip:outerTip;
+                var angle=tip+(MathF.Tau-2*tip)*step/24;
+                var radius=cutout?inner:outer;
+                return new(2.5f+(cutout?offset:0)+radius*MathF.Cos(angle),4.3f+radius*MathF.Sin(angle),z);
+            }
+            for(var step=0;step<24;step++)mesh.Quad(Point(step,false),Point(step+1,false),Point(step+1,true),Point(step,true),Clubs.Moonstrays.Accent);
+        }
     }
     public void Draw(BasicEffect effect,bool moon,float seconds,bool quiet){
         void Render(VertexBuffer buffer,Matrix transform){effect.World=transform;device.SetVertexBuffer(buffer);foreach(var pass in effect.CurrentTechnique.Passes){pass.Apply();device.DrawPrimitives(PrimitiveType.TriangleList,0,buffer.VertexCount/3);}}
