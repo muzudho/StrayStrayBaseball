@@ -6,7 +6,9 @@ namespace StrayStrayBaseball.Presentation;
 
 public sealed class StoryPanel : IDisposable
 {
-    private readonly Texture2D background, lilifa, umpire, circle, tail, pixel;
+    private readonly Texture2D[] backgrounds;
+    public int DayPhase {get;set;}=2;
+    private readonly Texture2D lilifa, umpire, circle, tail, pixel;
     private readonly JapaneseTextRenderer text;
     private readonly UiCatalog ui;
     private static readonly Color Ink = new(27, 34, 59), Paper = new(255, 248, 227);
@@ -15,7 +17,7 @@ public sealed class StoryPanel : IDisposable
     {
         this.pixel = pixel; this.text = text; this.ui = ui;
         var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "Story");
-        background = Texture2D.FromFile(graphics, Path.Combine(directory, "rooftop-dialogue-v001.png"));
+        backgrounds=new[]{"rooftop-morning-v001.png","rooftop-noon-v001.png","rooftop-dialogue-v001.png","rooftop-night-v001.png"}.Select(file=>Texture2D.FromFile(graphics,Path.Combine(directory,file))).ToArray();
         lilifa = Portrait(graphics, Path.Combine(directory, "lilifa-cheer-v001.png"));
         umpire = Portrait(graphics, Path.Combine(directory, "umpire-playball-v001.png"));
         circle = new Texture2D(graphics, 36, 36);
@@ -50,6 +52,7 @@ public sealed class StoryPanel : IDisposable
             line = (match.LastPlay is "OUT" or "CAUGHT STEALING") ? "storyDefenseOut" : match.LastPlay == "PLAY BALL" ? "introCheer" : "storyOpponentHit";
         if(playPending && !paused && !television) line = "storyWatching";
         if(match.LastPlay=="PITCHING CHANGE"&&!paused)line="storyPitchChange";
+        if(MatchDaylight.QuietExtra(match.Fixture,match.Inning))line="storyQuietExtra";
         if(match.Fixture.Rainout)line="storyRainout";
         var hint = returning ? "returningHint" : television ? "tvControls" : match.Finished ? "finished" : paused ? "paused" : "controls";
         DrawContent(batch, lilifa, "introLilifaName", line, hint,
@@ -60,6 +63,7 @@ public sealed class StoryPanel : IDisposable
     private void DrawContent(SpriteBatch batch, Texture2D character, string nameKey, string lineKey, string hintKey, float? progress, string? badge = null)
     {
         var panel = GameLayout.StoryArea;
+        var background=backgrounds[DayPhase];
         var sourceWidth = background.Width;
         var sourceHeight = Math.Max(1, (int)(sourceWidth * panel.Height / (float)panel.Width));
         if (sourceHeight > background.Height)
@@ -107,5 +111,5 @@ public sealed class StoryPanel : IDisposable
             }
         });
     }
-    public void Dispose() { background.Dispose(); lilifa.Dispose(); umpire.Dispose(); circle.Dispose(); tail.Dispose(); }
+    public void Dispose() { foreach(var background in backgrounds)background.Dispose(); lilifa.Dispose(); umpire.Dispose(); circle.Dispose(); tail.Dispose(); }
 }

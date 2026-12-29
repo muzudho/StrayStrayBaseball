@@ -1,0 +1,18 @@
+{
+  "method": "built-in image_gen editing",
+  "reference": "src/StrayStrayBaseball/Assets/Story/rooftop-dialogue-v001.png",
+  "prompts": [
+    {
+      "time": "morning",
+      "prompt": "Edit this exact panoramic fantasy rooftop baseball dialogue background into a clear early morning, pale blue and peach sunrise sky, long gentle shadows, all electric string bulbs and town windows unlit. Preserve precisely the existing rooftop railing, chalk baseball home plate, plants, distant hillside Japanese-inspired fictional town, futuristic city, viewpoint and wide panoramic layout. Change only time of day and physically matching illumination. Original street-poster painterly anime game art style. Empty background: no people, no text, no logos. Full-bleed single panoramic artwork."
+    },
+    {
+      "time": "noon",
+      "prompt": "Edit this exact panoramic fantasy rooftop baseball dialogue background into a bright blue midday sky, soft white clouds, crisp neutral daylight, short shadows, all electric string bulbs and town windows unlit. Preserve precisely the existing rooftop railing, chalk baseball home plate, plants, distant hillside Japanese-inspired fictional town, futuristic city, viewpoint and wide panoramic layout. Change only time of day and physically matching illumination. Original street-poster painterly anime game art style. Empty background: no people, no text, no logos. Full-bleed single panoramic artwork."
+    },
+    {
+      "time": "night",
+      "prompt": "Edit this exact panoramic fantasy rooftop baseball dialogue background into a deep indigo starry night, subtle crescent moon, golden string bulbs and warm town windows illuminated, turquoise future-city lights glowing. Preserve precisely the existing rooftop railing, chalk baseball home plate, plants, distant hillside Japanese-inspired fictional town, futuristic city, viewpoint and wide panoramic layout. Change only time of day and physically matching illumination. Original street-poster painterly anime game art style. Empty background: no people, no text, no logos. Full-bleed single panoramic artwork."
+    }
+  ]
+}

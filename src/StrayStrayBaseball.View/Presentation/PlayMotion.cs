@@ -178,10 +178,11 @@ internal static class PlayMotion
             var pose=new PlayerPose(age*12+slot,progress>0&&progress<1&&Vector3.DistanceSquared(start,end)>.001f?1:0,throwPose,Catch:catchPose);
             if(changing)
             {
-                if(!play!.GameEnded&&slot==match.BatterSlot)
+                var placed=Array.IndexOf(match.BaseRunners,slot);
+                if(!play!.GameEnded&&(slot==match.BatterSlot||placed>=0))
                 {
                     var path=ReturnPath(position,home,match.PlayerIndex(home,slot)).ToList();
-                    path.AddRange(ExitPath(home,match.PlayerIndex(home,slot),BatterBox).Skip(1));
+                    path.AddRange(ExitPath(home,match.PlayerIndex(home,slot),placed>=0?Bases[placed+1]:BatterBox).Skip(1));
                     actors.Add(Travel(defense,home,slot,path,tail,age,false,sitAtEnd:0));
                 }
                 else actors.Add(Travel(defense,home,slot,ReturnPath(position,home,match.PlayerIndex(home,slot)),tail,age,false,sitAtEnd:1));

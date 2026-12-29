@@ -20,7 +20,7 @@ public sealed class SeriesSchedule
     public IReadOnlyList<ScheduledMatch> Games=>games.ToArray();
     private ScheduledMatch Selected=>games.Where(g=>(g.Week-1)*3+g.TimeSlot==slot).OrderByDescending(g=>g.Away==0||g.Home==0).ThenBy(g=>g.Id).First();
     public Fixture Current=>legacyIndex is {} old?At(old):FixtureFor(Selected);
-    private Fixture FixtureFor(ScheduledMatch g)=>new(Clubs.All[g.Away],Clubs.All[g.Home],g.Week,g.TimeSlot+1,g.Id,year,phase,g.Week,g.TimeSlot,g.Rainout);
+    public Fixture FixtureFor(ScheduledMatch g)=>new(Clubs.All[g.Away],Clubs.All[g.Home],g.Week,g.TimeSlot+1,g.Id,year,phase,g.Week,g.TimeSlot,g.Rainout);
     public static Fixture At(int completedGames){
         ArgumentOutOfRangeException.ThrowIfNegative(completedGames);var series=completedGames/3;
         var opponent=Clubs.Opponents[series%3];return series%2==0?new(opponent,Clubs.Moonstrays,series+1,completedGames%3+1):new(Clubs.Moonstrays,opponent,series+1,completedGames%3+1);
@@ -74,6 +74,20 @@ public sealed class SeriesSchedule
         var others=games.Where(g=>(g.Week-1)*3+g.TimeSlot==slot&&g.Id!=selected.Id).OrderBy(g=>g.Id).ToArray();
         for(var i=0;i<others.Length;i++)if(others[i].Rainout||progress>=.72f+i*.13f)changed|=Process(others[i]);
         if((match.Finished||selected.Rainout)&&progress>=1)changed|=Process(selected,match);return changed;
+    }
+    public bool RecordLive(Match match)=>Process(games.Single(g=>g.Id==match.Fixture.EventId),match);
+    public bool AdvanceLiveRound(){
+        if(IsLegacy)throw new InvalidOperationException("Legacy round is not live.");
+        if(slot==Weeks*3-1 && games.Any(g=>!g.Processed))return false;
+        CompletedGames++;slot++;
+        if(slot<Weeks*3)return true;
+        NextSeason();return true;
+    }
+    private void NextSeason(){
+        var ranks=Standings().Where(s=>s.Participating).Select(s=>s.Club.Id).ToArray();history.Add(new(year,phase,ranks));if(history.Count>8)history.RemoveAt(0);
+        if(phase==3){year++;phase=0;participants=Enumerable.Range(0,Clubs.All.Count).ToArray();}
+        else{participants=ranks.Take(SeasonRules.Qualifiers(phase)).ToArray();phase++;}
+        slot=0;games=SeasonRules.Build(seed,year,phase,participants);
     }
     public void Complete(Match match){
         if(match.Fixture!=Current||!Current.Rainout&&!match.Finished)throw new InvalidOperationException("Only the current completed fixture can advance.");

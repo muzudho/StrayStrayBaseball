@@ -64,10 +64,11 @@ public sealed partial class BaseballGame
     internal SessionSave CaptureSession()=>new(SaveStore.Schema,SaveStore.Product,schedule.CompletedGames,match.Capture(),
         autoWatching,paused,playing,matchStarted,introActive,intro.Age,activePlay is not null,elapsed,
         television,scene.Seconds,scene.Paused,titleAge,resultsAge,centerCamera,scene.UniformCamera,
-        scene.ActionCamera,scene.VenueView,scene.DugoutCamera?(scene.AwayDugout?2:1):0,DateTimeOffset.UtcNow,playerDataVisible,playerData.Opponent,playerData.Selected,playerData.Page,schedule.Capture(),playerData.Source,playerData.SelectedReserve,standingsVisible);
+        scene.ActionCamera,scene.VenueView,scene.DugoutCamera?(scene.AwayDugout?2:1):0,DateTimeOffset.UtcNow,playerDataVisible,playerData.Opponent,playerData.Selected,playerData.Page,schedule.Capture(),playerData.Source,playerData.SelectedReserve,standingsVisible,live?.Capture(),(int)CurrentLowerView,browser.Stadium);
     private void RestoreSession(SessionSave s)
     {
         SaveStore.Validate(s);schedule.Restore(s.CompletedGames,s.League);match=Match.Restore(s.Match,schedule.Current);
+        live=s.Live is null?null:LiveLeague.Restore(schedule,s.Live);browser.Stadium=s.Stadium;browserView=(LowerView)s.BrowserView;
         autoWatching=s.AutoWatching;paused=s.Paused;playing=s.Playing;matchStarted=s.MatchStarted;
         introActive=s.IntroActive;intro.Seek(s.IntroAge);activePlay=s.ActivePlay?match.LastEvent:null;
         elapsed=s.Elapsed;television=s.Television;scene.Seek(s.BroadcastSeconds);scene.Paused=s.BroadcastPaused;
@@ -95,6 +96,7 @@ public sealed partial class BaseballGame
     private void BeginOrResumeMatch()
     {
         if(persistenceBlocked)return;
+        if(live is not null){playing=true;titleAge=resultsAge=0;return;}
         if(match.Finished || matchStarted&&match.Fixture.Rainout)
         {
             schedule.Complete(match);match=new Match(Random.Shared.Next(),schedule.Current,schedule.StartingLineup(schedule.Current.Home.Id),schedule.StartingLineup(schedule.Current.Away.Id));
@@ -107,7 +109,7 @@ public sealed partial class BaseballGame
     }
     private void AutomaticAdvance(double elapsedSeconds)
     {
-        if(InspectionMode||persistenceBlocked||!autoWatching||paused)return;
+        if(live is not null||InspectionMode||persistenceBlocked||!autoWatching||paused)return;
         if(!playing&&!introActive&&!television)
         {
             titleAge+=elapsedSeconds;
@@ -163,6 +165,7 @@ public sealed partial class BaseballGame
         }
         var progress=0f;string label;
         if(paused || television&&scene.Paused)label=ui["paused"];
+        else if(live is not null&&(live.Primary.Done||!live.Primary.Started))label=ui["timerLiveWaiting"];
         else if(introActive)
         {
             var start=intro.Step==IntroStep.Lilifa?0:MatchIntro.CheerSeconds;
@@ -178,7 +181,7 @@ public sealed partial class BaseballGame
         else{progress=(float)(titleAge/TitleWaitSeconds);label=autoWatching?ui.Format("timerStart",Math.Max(0,(int)Math.Ceiling(TitleWaitSeconds-titleAge))):ui["watch"];}
         if(!string.IsNullOrEmpty(saveMessage))label=saveMessage;
         else if(updatePending)label=ui["timerUpdate"];
-        var compact=active&&(playerDataVisible||standingsVisible);
+        var compact=active&&CurrentLowerView!=LowerView.Owner;
         var y=compact?515:active?495:405;var x=compact?520:350;var width=compact?425:575;
         batch.Draw(pixel,new Rectangle(x,y,width,16),ink*.85f);
         textRenderer.Draw(label,new Rectangle(x+8,y,width-16,16),cream,10);

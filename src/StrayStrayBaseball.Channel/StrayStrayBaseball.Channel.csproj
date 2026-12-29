@@ -4,10 +4,10 @@
     <UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
     <Version>0.1.0</Version><AssemblyName>StrayStrayBaseball.Channel</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>../StrayStrayBaseball/Assets/Brand/ssb.ico</ApplicationIcon>
+    <ApplicationIcon>Assets/ssb-channel.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup><Compile Include="../StrayStrayBaseball.Shared/ChannelProtocol/*.cs" LinkBase="ChannelProtocol"/></ItemGroup>
-  <ItemGroup><None Include="../StrayStrayBaseball/Assets/Brand/ssb.ico" Link="app.ico" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always"/></ItemGroup>
+  <ItemGroup><None Update="Assets/ssb-channel.ico" Link="app.ico" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always"/></ItemGroup>
   <ItemGroup><None Update="Setup.cmd" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always"/></ItemGroup>
   <ItemGroup><None Update="README.md" CopyToPublishDirectory="PreserveNewest"/></ItemGroup>
 </Project>

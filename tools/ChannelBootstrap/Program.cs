@@ -7,6 +7,9 @@ internal static class Program
     [STAThread] static void Main(string[] args)
     {
         if(args.Length<1)throw new ArgumentException("Pass the published channel directory.");
+        if(args.Contains("--install-only")){
+            var installed=DesktopSetup.Install(Path.GetFullPath(args[0]));Console.WriteLine("Installed channel: "+installed);return;
+        }
         var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var root=Path.Combine(local,"StrayStrayBaseball.Channel");
         var save=Path.Combine(root,"profile","autosave.json");
