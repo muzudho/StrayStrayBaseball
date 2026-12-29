@@ -6,6 +6,7 @@ public static class LevelChecks
 {
     public static void Run()
     {
+        SurfaceChecks.Run();
         var mesh = BaseballScene.BuildStadium();
         var sky = DuskSky.Build();
         if (mesh.Vertices.Count % 3 != 0 || mesh.Vertices.Count / 3 > 90000)

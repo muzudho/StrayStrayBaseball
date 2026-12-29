@@ -16,6 +16,8 @@ public sealed class BaseballScene : IDisposable
     private bool quietCheering,showSupporters;
     private readonly UniformPlayer players;
     private readonly StaffFigures staff;
+    private readonly RainScene rainScene;
+    private float? rainSeconds;
     private Fixture fixture = SeriesSchedule.At(0);
     internal int PortraitMember {get;set;}=-1;
     internal int StaffInspectionView {get;set;}
@@ -70,7 +72,7 @@ public sealed class BaseballScene : IDisposable
         var batMesh = new WorldMesh();
         batMesh.Box(new(0, 0, 0), new(.12f, 1.3f, .12f), new Color(230, 173, 94));
         bat = Buffer(batMesh);
-        players = new UniformPlayer(device);staff=new StaffFigures(device);
+        players = new UniformPlayer(device);staff=new StaffFigures(device);rainScene=new RainScene(device);
     }
 
     public void Reset() { Seconds = 0; Paused = false; }
@@ -92,7 +94,9 @@ public sealed class BaseballScene : IDisposable
     {
         DayPhase=MatchDaylight.Phase(match.Fixture,play?.Inning??match.Inning);quietCheering=MatchDaylight.QuietExtra(match.Fixture,play?.Inning??match.Inning);showSupporters=!match.Fixture.Rainout;
         SetFixture(match.Fixture);
+        rainSeconds=match.Rain is {} rain?(float)rain.Seconds:match.Fixture.Rainout?cycle:null;
         var frame = PlayMotion.Sample(match, play, cycle);
+        if(rainSeconds is {} wet)frame=RainScene.Retire(frame,wet);
         var camera = MatchCamera(centerCamera);
         if (panoramic && !centerCamera) camera.Fov = 36;
         if (!centerCamera && VenueView != 0)
@@ -126,6 +130,9 @@ public sealed class BaseballScene : IDisposable
             var target=(manager?.Position??frame.Actors.First(a=>a.Home==change.Home&&a.PlayerIndex==11).Position)+Vector3.Up;
             camera=cycle<8||cycle>14?(target+new Vector3(11,5,12),target,38):(new(8,4,-9),new(-.5f,1,-18),32);
         }
+        if(ActionCamera&&!centerCamera&&VenueView==0&&play?.GroundBall is {Boundary:{Irregular:true}} path){
+            var contact=GroundBallTrajectory.ContactSeconds(path);if(cycle>=contact-.3f&&cycle<=path.PickupSeconds){var target=frame.Ball;camera=(target+new Vector3(13,7,16),target,40);}
+        }
         if (UniformCamera) camera = (new(-4.2f, 2.7f, 5.8f), new(-.35f, 1.0f, .7f), 38);
         if (DugoutCamera)
         {
@@ -141,12 +148,13 @@ public sealed class BaseballScene : IDisposable
             _=>(new(-34,4,-12),new(-25,1,-20),38)
         };
         if(PortraitMember>=0){var actor=frame.Actors.First(a=>a.Club.Id==0&&a.PlayerIndex==PortraitMember);var target=actor.Position+Vector3.Up;camera=(target+new Vector3(3,1.4f,5),target,36);}
-        if(SupporterCamera)camera=(new(-55,17,-57),new(-73,10,-90),42);
-        DrawWorld(camera, frame.Ball, frame.Swing, frame, !match.Fixture.Rainout && play?.Change is null && (play is null || cycle < .5f), !match.Fixture.Rainout && play?.Change is null && !PlayMotion.IsExchange(play, cycle) && (!match.Finished || play is not null));
+        if(SupporterCamera)camera=stadiumClub==0?(new(-55,17,-57),new(-73,10,-90),42):(new(43,20,-65),new(66,6,-101),42);
+        if(rainSeconds is {} rainAge){showSupporters=false;var target=rainAge<8?new Vector3(0,1,0):new Vector3(0,0,-18.4f);camera=rainAge<8?(new(7,4,12),target,48):(rainAge<23?new(22,19,15):new(36,32,40),new(0,0,-17),52);}
+        DrawWorld(camera, frame.Ball, frame.Swing, frame, rainSeconds is null && !match.Fixture.Rainout && play?.Change is null && (play is null || cycle < .5f), rainSeconds is null && !match.Fixture.Rainout && play?.Change is null && !PlayMotion.IsExchange(play, cycle) && (!match.Finished || play is not null));
     }
 
     public void DrawStadium(StadiumInfo site){
-        showSupporters=false;
+        showSupporters=false;rainSeconds=null;
         if(site.HomeClubId is {} home)SetFixture(new Fixture(Clubs.All[(home+1)%Clubs.All.Count],Clubs.All[home],1,1));
         else if(stadiumClub!=site.Id){
             if(!stadiumCache.TryGetValue(site.Id,out var cached)){cached=Buffer(BuildStadium(Clubs.Moonstrays,site.Id));stadiumCache[site.Id]=cached;}
@@ -156,6 +164,7 @@ public sealed class BaseballScene : IDisposable
     }
     public void DrawHomeRun(Match? match = null)
     {
+        rainSeconds=null;
         match ??= new Match(7, fixture);
         DayPhase=MatchDaylight.Phase(match.Fixture,match.Inning);showSupporters=!match.Fixture.Rainout;quietCheering=MatchDaylight.QuietExtra(match.Fixture,match.Inning);
         var play = match.LastEvent?.Kind == PlayKind.HomeRun ? match.LastEvent : null;
@@ -167,7 +176,7 @@ public sealed class BaseballScene : IDisposable
     private void DrawWorld((Vector3 Position, Vector3 Target, float Fov) camera, Vector3 ball, float swing,
         MotionFrame frame, bool showBat, bool showBall)
     {
-        device.Clear(DaylightPalette.Horizon(DayPhase));effect.FogColor=DaylightPalette.Horizon(DayPhase).ToVector3();
+        device.Clear(rainSeconds is null?DaylightPalette.Horizon(DayPhase):new Color(41,48,65));effect.FogColor=DaylightPalette.Horizon(DayPhase).ToVector3();
         device.BlendState = BlendState.Opaque;
         device.DepthStencilState = DepthStencilState.Default;
         device.RasterizerState = RasterizerState.CullNone;
@@ -175,12 +184,14 @@ public sealed class BaseballScene : IDisposable
         effect.Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.ToRadians(camera.Fov), device.Viewport.AspectRatio, .1f, 2500);
         device.DepthStencilState = DepthStencilState.None;
         effect.FogEnabled = false;
-        effect.DiffuseColor=Vector3.One;Render(skies[DayPhase], Matrix.CreateTranslation(camera.Position));
+        effect.DiffuseColor=Vector3.One;if(rainSeconds is null)Render(skies[DayPhase], Matrix.CreateTranslation(camera.Position));
         effect.DiffuseColor=DayPhase==3&&StadiumDirectory.All[stadiumClub].HasLights?new Vector3(.78f,.82f,.95f):DaylightPalette.Light(DayPhase);
         device.DepthStencilState = DepthStencilState.Default;
         effect.FogEnabled = true;
+        if(rainSeconds is not null){effect.DiffuseColor*=new Vector3(.48f,.57f,.66f);effect.FogColor=new Vector3(.16f,.19f,.25f);}
         Render(stadium, Matrix.Identity);
-        if(showSupporters)supporters.Draw(effect,fixture.ContainsMoon,AmbientSeconds,quietCheering);
+        if(rainSeconds is {} wetAge)rainScene.Draw(effect,wetAge);
+        if(showSupporters)supporters.Draw(effect,fixture.ContainsMoon,AmbientSeconds,quietCheering,stadiumClub);
         foreach(var actor in frame.Actors)
             players.Draw(actor.Club,actor.Home,actor.PlayerIndex+1,Clubs.Player(actor.Club,actor.PlayerIndex),
                 actor.Position,actor.Facing,effect.View,effect.Projection,actor.Glove,actor.Pose);
@@ -214,7 +225,9 @@ public sealed class BaseballScene : IDisposable
     {
         var mesh = new WorldMesh();
         club ??= Clubs.Moonstrays;
-        var turf = club.Id switch { 1 => new Color(81,111,122), 2 => new Color(104,139,105), 3 => new Color(78,124,128), _ => new Color(85,115,110) };
+        var materials=GroundMaterials.For(neutral??club.Id);
+        var turf=SurfacePresentation.ColorOf(materials.Outfield);
+        var infield=SurfacePresentation.ColorOf(materials.Infield);
         var dirt = new Color(192, 143, 125);
         var chalk = new Color(255, 238, 196);
         // Large flat park ground with a striped outfield fan.
@@ -223,10 +236,10 @@ public sealed class BaseballScene : IDisposable
         {
             var a = -.9f + i * 1.8f / 40;
             var b = a + 1.8f / 40;
-            mesh.Triangle(Vector3.Zero, Polar(110, a, 0), Polar(110, b, 0), i % 4 < 2 ? turf : new(100, 130, 120));
+            mesh.Triangle(Vector3.Zero, Polar(110, a, 0), Polar(110, b, 0), i % 4 < 2 || materials.Outfield!=GroundMaterial.NaturalGrass ? turf : Color.Lerp(turf,Color.White,.09f));
         }
         Vector3 home = new(0, .025f, 0), first = new(19.4f, .025f, -19.4f), second = new(0, .025f, -38.8f), third = new(-19.4f, .025f, -19.4f);
-        mesh.Quad(home, first, second, third, dirt);
+        for(var segment=0;segment<40;segment++){var a=-.9f+segment*1.8f/40;var b=a+1.8f/40;mesh.Triangle(new(0,.025f,0),Polar(GroundMaterials.InfieldRadius,a,.025f),Polar(GroundMaterials.InfieldRadius,b,.025f),infield);}
         mesh.Line(new(-78, .06f, -78), home, .17f, chalk);
         mesh.Line(home, new(78, .06f, -78), .17f, chalk);
         mesh.Line(first, second, .12f, chalk); mesh.Line(second, third, .12f, chalk);
@@ -238,9 +251,10 @@ public sealed class BaseballScene : IDisposable
         mesh.Triangle(new(-.35f, .08f, -.2f), new(.35f, .08f, -.2f), new(.35f, .08f, .15f), chalk);
         mesh.Triangle(new(-.35f, .08f, -.2f), new(.35f, .08f, .15f), new(-.35f, .08f, .15f), chalk);
         mesh.Triangle(new(-.35f, .08f, .15f), new(.35f, .08f, .15f), new(0, .08f, .45f), chalk);
-        mesh.Box(new(0, .12f, -18.4f), new(3, .24f, 3), dirt);
+        mesh.Box(new(0, .12f, -18.4f), new(3, .24f, 3), infield);
         mesh.Box(new(0, .27f, -18.4f), new(.7f, .05f, .2f), chalk);
         // Fence and eight stepped rows of colored seats are a single static mesh.
+        var stadiumId=neutral??club.Id;ConstrainedStadium.Build(mesh,stadiumId);
         var seatColors = new[] { club.Primary, club.Accent, new Color(227,196,171) };
         for (var segment = 0; segment < 64; segment++)
         {
@@ -248,13 +262,14 @@ public sealed class BaseballScene : IDisposable
             var b = a + 1.8f / 64;
             mesh.Quad(Polar(110, a, 0), Polar(110, b, 0), Polar(110, b, 3), Polar(110, a, 3), new(56, 60, 91));
             mesh.Line(Polar(110, a, 3.04f), Polar(110, b, 3.04f), .3f, chalk);
-            for (var row = 0; row < (neutral is null?8:2); row++)
+            var seatElevation=ConstrainedStadium.Elevation(stadiumId,segment);
+            for (var row = 0; row < ConstrainedStadium.Rows(stadiumId,segment,neutral is not null); row++)
             {
                 var r = 112 + row * 3.4f;
-                var y = 1 + row * 1.2f;
+                var y = 1 + row * 1.2f+seatElevation;
                 mesh.Quad(Polar(r, a, y), Polar(r, b, y), Polar(r + 3.4f, b, y), Polar(r + 3.4f, a, y), new(144, 126, 149));
                 mesh.Quad(Polar(r, a, y), Polar(r, b, y), Polar(r, b, y - 1.2f), Polar(r, a, y - 1.2f), new(95, 88, 120));
-                var seat = HomeRunFlight.SeatPosition(row, segment);
+                var seat = HomeRunFlight.SeatPosition(row, segment)+Vector3.Up*seatElevation;
                 var color = seatColors[(row + segment / 4) % seatColors.Length];
                 mesh.Box(seat + new Vector3(0, .35f, 0), new(1.45f, .35f, 1.4f), color);
                 mesh.Box(seat + new Vector3(0, .8f, -.55f), new(1.45f, .9f, .18f), color);
@@ -273,6 +288,6 @@ public sealed class BaseballScene : IDisposable
         return mesh;
     }
     private static Vector3 Polar(float radius, float angle, float y) => new(MathF.Sin(angle) * radius, y, -MathF.Cos(angle) * radius);
-    public void Dispose() { foreach(var item in stadiumCache.Values)item.Dispose(); sphere.Dispose(); bat.Dispose(); players.Dispose(); staff.Dispose(); foreach(var sky in skies)sky.Dispose();supporters.Dispose(); effect.Dispose(); }
+    public void Dispose() { foreach(var item in stadiumCache.Values)item.Dispose(); sphere.Dispose(); bat.Dispose(); players.Dispose(); staff.Dispose();rainScene.Dispose(); foreach(var sky in skies)sky.Dispose();supporters.Dispose(); effect.Dispose(); }
 
 }

@@ -38,6 +38,7 @@ jobs:
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --save-test
 
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --tournament-test
+      - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --rain-test
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --staff-test
       - run: dotnet run --project src/StrayStrayBaseball -c Release --no-build -- --player-data-test
       - run: dotnet build tests/ChannelFakeGame -c Release

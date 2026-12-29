@@ -19,7 +19,7 @@ public static class LiveLeagueChecks
         var entries=state.Games.Select((g,i)=>{
             var m=g.Match;
             return i==0?g with{Started=true,Match=m with{Inning=10,BaseRunners=new[]{8,7,-1}},Age=0,Active=false}:
-                g with{Started=true,Match=m with{Inning=9,Bottom=true,Finished=true},Age=0,Active=false};
+                g with{Started=true,Match=m with{Inning=9,Bottom=true,Finished=true},Age=schedule.Games.Single(f=>f.Id==g.Id).Rainout?RainRules.PresentationSeconds:0,Active=false};
         }).ToArray();
         live=LiveLeague.Restore(schedule,state with{Games=entries});live.Tick(7);
         if(schedule.TimeSlot!=1||!live.Games.Any(g=>g.Match.Fixture.EventId==extraId&&!g.Done))throw new Exception("Next session did not overlap an extra-inning game.");

@@ -21,7 +21,7 @@ internal sealed class StaffFigures : IDisposable
         device.BlendState=BlendState.Opaque;device.DepthStencilState=DepthStencilState.Default;device.SetVertexBuffer(cube);
         var umpire=actor.Club is null;var scorer=actor.Role==StaffRole.Scorer;var rounded=actor.Club is not null&&Clubs.Player(actor.Club,StaffMotion.Member(actor.Role)).Female;
         var kit=actor.Home?actor.Club?.Home:actor.Club?.Away;
-        var shirt=umpire?new Color(95,153,186):kit!.Jersey;
+        var shirt=actor.Role==StaffRole.Groundskeeper?new Color(240,190,58):umpire?new Color(95,153,186):kit!.Jersey;
         var trim=umpire?new Color(224,236,228):kit!.Trim;
         var pants=umpire?new Color(112,115,129):scorer?new Color(45,51,74):kit!.Pants;
         var cap=umpire?new Color(25,33,47):kit!.Cap;

@@ -73,7 +73,7 @@ public static class MotionChecks
         }
         Console.WriteLine($"Motion PASS: {samples} play samples, hit/out/steal/exchange/final endpoints, 36 stair routes, base corners, {randomMatches} full matches and {steals} steal attempts.");
     }
-    private static void CheckEvent(Match match,ref int samples)
+    internal static void CheckEvent(Match match,ref int samples)
     {
         var play=match.LastEvent!;
         var duration=PlayMotion.Duration(play);

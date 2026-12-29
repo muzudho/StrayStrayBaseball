@@ -7,9 +7,9 @@ if (args.Contains("--simulate"))
 {
     var match = new Match(42);
     for (var i = 0; i < 1000 && !match.Finished; i++) match.Advance();
-    if (!match.Finished || match.Inning != 9 || match.HomeScore < 0 || match.AwayScore < 0)
+    if (!match.Finished || match.Inning is <9 or >12 || match.HomeScore < 0 || match.AwayScore < 0)
         throw new InvalidOperationException("Simulation failed.");
-    Console.WriteLine($"Simulation OK: {match.AwayScore} - {match.HomeScore}; 9 innings completed.");
+    Console.WriteLine($"Simulation OK: {match.AwayScore} - {match.HomeScore}; {match.Inning} innings completed.");
     return;
 }
 if (args.Contains("--trajectory-test"))
@@ -37,6 +37,7 @@ if (args.Contains("--trajectory-test"))
     Console.WriteLine("Trajectory PASS: 1121 timeline samples; camera framing, fence clearance and spectator-seat landing.");
     return;
 }
+if (args.Contains("--rain-test")) { RainChecks.Run(); return; }
 if (args.Contains("--tournament-test")) { TournamentChecks.Run(); return; }
 if (args.Contains("--staff-test")) { StaffChecks.Run(); return; }
 if (args.Contains("--player-data-test")) { PlayerDataChecks.Run(); return; }

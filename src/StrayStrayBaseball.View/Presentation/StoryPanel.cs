@@ -35,13 +35,15 @@ public sealed class StoryPanel : IDisposable
         tail.SetData(triangle);
     }
 
-    public void Draw(SpriteBatch batch, MatchIntro intro) => DrawContent(batch,
+    public void Draw(SpriteBatch batch, MatchIntro intro) { raining=false;DrawContent(batch,
         intro.Step == IntroStep.Lilifa ? lilifa : umpire,
         intro.Step == IntroStep.Lilifa ? "introLilifaName" : "introUmpireName",
-        intro.Step == IntroStep.Lilifa ? "introCheer" : "introPlayBall", "introNext", intro.Age / MatchIntro.Duration);
+        intro.Step == IntroStep.Lilifa ? "introCheer" : "introPlayBall", "introNext", intro.Age / MatchIntro.Duration); }
 
-    public void DrawMatch(SpriteBatch batch, Match match, bool paused, bool television, float broadcastSeconds, bool returning = false, bool playPending = false)
+    private bool raining;
+    public void DrawMatch(SpriteBatch batch, Match match, bool paused, bool television, float broadcastSeconds, bool returning = false, bool playPending = false,bool irregular=false)
     {
+        raining=match.Rain is not null||match.Fixture.Rainout;
         var line = television ? broadcastSeconds >= HomeRunFlight.LandingTime ? "storyHomer" : "storyFly"
             : match.Finished ? "storyFinished" : paused ? "storyPaused" : match.LastPlay switch
             {
@@ -53,9 +55,12 @@ public sealed class StoryPanel : IDisposable
         if(playPending && !paused && !television) line = "storyWatching";
         if(match.LastPlay=="PITCHING CHANGE"&&!paused)line="storyPitchChange";
         if(MatchDaylight.QuietExtra(match.Fixture,match.Inning))line="storyQuietExtra";
+        if(irregular&&!paused)line="storyIrregular";
         if(match.Fixture.Rainout)line="storyRainout";
+        if(match.Rain is {} rain)line=rain.Seconds<4?"rainStopping":rain.Seconds<8?RainRules.Message(rain):"rainCovering";
         var hint = returning ? "returningHint" : television ? "tvControls" : match.Finished ? "finished" : paused ? "paused" : "controls";
-        DrawContent(batch, lilifa, "introLilifaName", line, hint,
+        var declaring=match.Rain is {Seconds:>=4 and <8};
+        DrawContent(batch, declaring?umpire:lilifa, declaring?"introUmpireName":"introLilifaName", line, hint,
             television ? broadcastSeconds / HomeRunFlight.Duration : null,
             match.FavorRookie && !television ? "rookie" : null);
     }
@@ -68,7 +73,7 @@ public sealed class StoryPanel : IDisposable
         var sourceHeight = Math.Max(1, (int)(sourceWidth * panel.Height / (float)panel.Width));
         if (sourceHeight > background.Height)
         { sourceHeight = background.Height; sourceWidth = (int)(sourceHeight * panel.Width / (float)panel.Height); }
-        batch.Draw(background, panel, new Rectangle((background.Width - sourceWidth) / 2, (background.Height - sourceHeight) / 2, sourceWidth, sourceHeight), Color.White);
+        batch.Draw(background, panel, new Rectangle((background.Width - sourceWidth) / 2, (background.Height - sourceHeight) / 2, sourceWidth, sourceHeight), raining?new Color(112,130,153):Color.White);
         batch.Draw(pixel, panel, DuskPalette.StoryShade * .09f);
         var scale = Math.Min(330f / character.Width, (panel.Height - 8f) / character.Height);
         var w = (int)(character.Width * scale); var h = (int)(character.Height * scale);

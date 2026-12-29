@@ -26,16 +26,20 @@ public sealed class LeagueBrowserPanel(Texture2D pixel,JapaneseTextRenderer text
                 Label(ui[ground.NameKey],20,y,410,11,ground.Id==Stadium?mint:paper);}
             var site=StadiumDirectory.All[Stadium];
             Label(ui[site.NameKey],456,356,485,16,gold);
-            Label(site.HomeClubId is {} home?ui[Clubs.All[home].NameKey]:ui["stadiumNoHome"],456,385,485,12);
-            Label(ui[site.HasLights?"stadiumLights":"stadiumNoLights"],456,410,485);
-            Label(ui["stadiumNatural"],456,435,485);
-            Label(ui[site.DescriptionKey],456,460,485,11);
+            Label(site.HomeClubId is {} home?ui[Clubs.All[home].NameKey]:ui["stadiumNoHome"],456,378,485,11);
+            Label(ui[site.HasLights?"stadiumLights":"stadiumNoLights"],456,398,485,11);
+            var materials=GroundMaterials.For(site.Id);
+            Label(ui.Format("stadiumInfield",ui[GroundMaterials.Get(materials.Infield).NameKey]),456,419,485,11);
+            Label(ui.Format("stadiumOutfield",ui[GroundMaterials.Get(materials.Outfield).NameKey]),456,440,485,11);
+            var condition=StadiumConditions.Get(site.Id);
+            Label(ui[condition.ConstraintKey],456,461,485,11,gold);
+            Label(ui[condition.BudgetKey],456,482,485,11);
         }else if(live is not null){
             for(var i=0;i<live.Games.Count;i++){var game=live.Games[i];var m=game.Match;var y=360+i*23;
                 if(game==live.Watched)batch.Draw(pixel,new Rectangle(12,y,936,22),new Color(54,71,84));
                 var f=m.Fixture;
                 Label(ui.Format("liveFixture",ui[Clubs.All[f.Away.Id].ShortKey],m.AwayScore,m.HomeScore,ui[Clubs.All[f.Home.Id].ShortKey]),20,y,465,12,game==live.Watched?mint:paper);
-                var status=!game.Started?ui["liveWaiting"]:f.Rainout?ui["rainout"]:game.Done?ui["FULL TIME"]:ui.Format("boardStatus",m.Inning,ui[m.Bottom?"bottom":"top"],m.Outs);
+                var status=!game.Started?ui["liveWaiting"]:m.Rain is {} rain?ui[RainRules.Message(rain)]:f.Rainout?ui["rainout"]:game.Done?ui["FULL TIME"]:ui.Format("boardStatus",m.Inning,ui[m.Bottom?"bottom":"top"],m.Outs);
                 Label(status,495,y,240,12,gold);
                 Label(ui[StadiumDirectory.All[f.Home.Id].NameKey],740,y,205,10);
             }

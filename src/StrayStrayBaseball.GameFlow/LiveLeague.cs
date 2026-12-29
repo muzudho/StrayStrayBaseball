@@ -8,15 +8,17 @@ public sealed class LiveGame(Match match,bool started=true)
     public bool Started {get;internal set;}=started;
     public PlayEvent? Play {get;internal set;}
     public double Age {get;internal set;}
-    public bool Done=>Match.Fixture.Rainout||Match.Finished&&Play is null;
+    public bool Done=>Match.Fixture.Rainout?Age>=RainRules.PresentationSeconds:Match.Finished&&Play is null&&(Match.Rain is null||Match.Rain.Seconds>=RainRules.PresentationSeconds);
     internal void Tick(double seconds){
         if(!Started||Done)return;
+        if(Match.Fixture.Rainout){Age=Math.Min(RainRules.PresentationSeconds,Age+seconds);return;}
+        if(Match.Rain is not null){Match.TickRain(seconds);return;}
         Age+=seconds;
         while(true){
             var limit=Play is null?PlayTiming.PitchSeconds:PlayTiming.Duration(Play);
             if(Age<limit)return;
             Age-=limit;
-            if(Play is not null){Play=null;if(Match.Finished){Age=0;return;}}
+            if(Play is not null){Play=null;if(Match.TryRain()){Age=0;return;}if(Match.Finished){Age=0;return;}}
             else{Match.Advance();Play=Match.LastEvent;}
         }
     }
@@ -69,7 +71,7 @@ public sealed class LiveLeague
             StartAvailable();foreach(var g in games)g.Tick(step);
             foreach(var g in games.Where(g=>g.Started&&g.Done))schedule.RecordLive(g.Match);
             var current=games.Where(CurrentRound).ToArray();
-            var ready=current.All(g=>g.Done||g.Started&&g.Match.Inning>=10);
+            var ready=current.All(g=>g.Done||g.Started&&!g.Match.Finished&&g.Match.Inning>=10);
             roundWait=ready?roundWait+step:0;
             if(roundWait<6)continue;
             var oldYear=schedule.Year;var oldPhase=schedule.Phase;

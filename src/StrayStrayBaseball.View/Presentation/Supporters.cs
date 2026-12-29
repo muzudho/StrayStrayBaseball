@@ -31,11 +31,11 @@ internal sealed class Supporters:IDisposable
             for(var step=0;step<24;step++)mesh.Quad(Point(step,false),Point(step+1,false),Point(step+1,true),Point(step,true),Clubs.Moonstrays.Accent);
         }
     }
-    public void Draw(BasicEffect effect,bool moon,float seconds,bool quiet){
+    public void Draw(BasicEffect effect,bool moon,float seconds,bool quiet,int stadium=0){
         void Render(VertexBuffer buffer,Matrix transform){effect.World=transform;device.SetVertexBuffer(buffer);foreach(var pass in effect.CurrentTechnique.Passes){pass.Apply();device.DrawPrimitives(PrimitiveType.TriangleList,0,buffer.VertexCount/3);}}
         var count=moon?60:6;
         for(var i=0;i<count;i++){
-            var p=new Vector3(-82+(i%12)*2.3f,5+(i/12)*1.2f,-85-(i/12)*3.4f);
+            var p=stadium==0?new Vector3(-82+(i%12)*2.3f,5+(i/12)*1.2f,-85-(i/12)*3.4f):HomeRunFlight.SeatPosition(i/12,48+i%12)+Vector3.Up*.4f;
             Render(fan,Matrix.CreateTranslation(p));
             if(moon&&i%12==0)Render(flag,Matrix.CreateRotationZ(MathF.Sin(seconds*2+i)*.12f)*Matrix.CreateTranslation(p));
             if(i<2){var d=p+new Vector3(0,0,1.1f);Render(drum,Matrix.CreateTranslation(d));

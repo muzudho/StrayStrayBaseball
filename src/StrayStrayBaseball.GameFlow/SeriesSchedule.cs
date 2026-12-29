@@ -41,7 +41,7 @@ public sealed class SeriesSchedule
             state.Participants.Any(i=>i<0||i>=Clubs.All.Count)||state.LegacyIndex is <0 or >1000000)throw new InvalidDataException("Invalid tournament.");
         foreach(var order in state.StartingRosters)if(order is null||order.Length!=9||order.Distinct().Count()!=9||order.Any(i=>i<0||i>=PlayerDirectory.Count))throw new InvalidDataException("Invalid starting order.");
         var expected=SeasonRules.Weeks(state.Phase)*3*(state.Participants.Length/2);
-        if(state.Games.Length!=expected||state.Games.Select(g=>g.Id).Distinct().Count()!=expected||state.Games.Any(g=>g.Id<1||g.Week<1||g.Week>SeasonRules.Weeks(state.Phase)||g.TimeSlot is <0 or >2||g.Away==g.Home||!state.Participants.Contains(g.Away)||!state.Participants.Contains(g.Home)||g.AwayRuns<0||g.HomeRuns<0||g.Rainout&&(g.AwayRuns!=0||g.HomeRuns!=0)||g.Processed&&(g.Week-1)*3+g.TimeSlot>state.Slot))
+        if(state.Games.Length!=expected||state.Games.Select(g=>g.Id).Distinct().Count()!=expected||state.Games.Any(g=>g.Id<1||g.Week<1||g.Week>SeasonRules.Weeks(state.Phase)||g.TimeSlot is <0 or >2||g.Away==g.Home||!state.Participants.Contains(g.Away)||!state.Participants.Contains(g.Home)||g.AwayRuns<0||g.HomeRuns<0||(g.Rainout||g.NoGame)&&(g.AwayRuns!=0||g.HomeRuns!=0)||g.Processed&&(g.Week-1)*3+g.TimeSlot>state.Slot))
             throw new InvalidDataException("Invalid tournament fixtures.");
         for(var i=0;i<SeasonRules.Weeks(state.Phase)*3;i++){
             var round=state.Games.Where(g=>(g.Week-1)*3+g.TimeSlot==i).ToArray();
@@ -53,10 +53,10 @@ public sealed class SeriesSchedule
     }
     public IReadOnlyList<Standing> Standings(){
         return Clubs.All.Select(club=>{
-            var played=games.Where(g=>g.Processed&&(g.Home==club.Id||g.Away==club.Id)).ToArray();var official=played.Where(g=>!g.Rainout).ToArray();
+            var played=games.Where(g=>g.Processed&&(g.Home==club.Id||g.Away==club.Id)).ToArray();var official=played.Where(g=>!g.Rainout&&!g.NoGame).ToArray();
             int For(ScheduledMatch g)=>g.Home==club.Id?g.HomeRuns:g.AwayRuns;
             int Against(ScheduledMatch g)=>g.Home==club.Id?g.AwayRuns:g.HomeRuns;
-            return new Standing(club,participants.Contains(club.Id),official.Length,official.Count(g=>For(g)>Against(g)),official.Count(g=>For(g)<Against(g)),official.Count(g=>For(g)==Against(g)),played.Count(g=>g.Rainout),official.Sum(For),official.Sum(Against));
+            return new Standing(club,participants.Contains(club.Id),official.Length,official.Count(g=>For(g)>Against(g)),official.Count(g=>For(g)<Against(g)),official.Count(g=>For(g)==Against(g)),played.Count(g=>g.Rainout||g.NoGame),official.Sum(For),official.Sum(Against));
         }).OrderByDescending(s=>s.Participating).ThenByDescending(s=>s.Percentage).ThenByDescending(s=>s.Wins).ThenByDescending(s=>s.Difference).ThenByDescending(s=>s.RunsFor).ThenBy(s=>s.Club.Id).ToArray();
     }
     private bool Process(ScheduledMatch game,Match? observed=null){
@@ -67,7 +67,8 @@ public sealed class SeriesSchedule
             if(observed is null)for(var i=0;i<1000&&!match.Finished;i++)match.Advance();
             if(!match.Finished)throw new InvalidOperationException("Incomplete match result.");away=match.AwayScore;home=match.HomeScore;
         }
-        games[index]=game with{Processed=true,AwayRuns=away,HomeRuns=home};return true;
+        var noGame=observed?.NoGame==true&&!game.Rainout;
+        games[index]=game with{Processed=true,AwayRuns=noGame?0:away,HomeRuns=noGame?0:home,NoGame=noGame};return true;
     }
     public bool Observe(Match match,float progress){
         if(legacyIndex is not null)return false;var selected=Selected;var changed=false;

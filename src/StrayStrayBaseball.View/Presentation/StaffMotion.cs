@@ -1,6 +1,6 @@
 using Microsoft.Xna.Framework;
 namespace StrayStrayBaseball.Presentation;
-internal enum StaffRole { Manager, Scorer, FirstCoach, ThirdCoach, PlateUmpire, FirstUmpire, SecondUmpire, ThirdUmpire, Owner }
+internal enum StaffRole { Manager, Scorer, FirstCoach, ThirdCoach, PlateUmpire, FirstUmpire, SecondUmpire, ThirdUmpire, Owner, Groundskeeper }
 internal sealed record StaffActor(StaffRole Role,Club? Club,bool Home,Vector3 Position,float Facing,
     float Gait=0,float Speed=0,float Sit=0,float Signal=0);
 internal static class StaffMotion

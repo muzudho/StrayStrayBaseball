@@ -1,5 +1,5 @@
 namespace StrayStrayBaseball;
-public sealed record ScheduledMatch(int Id,int Week,int TimeSlot,int Away,int Home,bool Rainout,bool Processed=false,int AwayRuns=0,int HomeRuns=0);
+public sealed record ScheduledMatch(int Id,int Week,int TimeSlot,int Away,int Home,bool Rainout,bool Processed=false,int AwayRuns=0,int HomeRuns=0,bool NoGame=false);
 public sealed record SeasonArchive(int Year,int Phase,int[] Ranking);
 public sealed record SeasonState(int Seed,int Year,int Phase,int Slot,int[] Participants,ScheduledMatch[] Games,SeasonArchive[] History,int[][] StartingRosters,int? LegacyIndex=null);
 public sealed record Standing(Club Club,bool Participating,int Games,int Wins,int Losses,int Draws,int Rainouts,int RunsFor,int RunsAgainst)
