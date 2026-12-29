@@ -160,7 +160,7 @@ public sealed class BaseballScene : IDisposable
             if(!stadiumCache.TryGetValue(site.Id,out var cached)){cached=Buffer(BuildStadium(Clubs.Moonstrays,site.Id));stadiumCache[site.Id]=cached;}
             stadium=cached;stadiumClub=site.Id;
         }
-        DrawWorld((new Vector3(88,50,102),new Vector3(0,0,-40),30),Vector3.Zero,0,new MotionFrame([],Vector3.Zero,Vector3.Zero,0,0),false,false);
+        DrawWorld((new Vector3(88,85,102),new Vector3(0,0,-40),32),Vector3.Zero,0,new MotionFrame([],Vector3.Zero,Vector3.Zero,0,0),false,false);
     }
     public void DrawHomeRun(Match? match = null)
     {
@@ -255,6 +255,7 @@ public sealed class BaseballScene : IDisposable
         mesh.Box(new(0, .27f, -18.4f), new(.7f, .05f, .2f), chalk);
         // Fence and eight stepped rows of colored seats are a single static mesh.
         var stadiumId=neutral??club.Id;ConstrainedStadium.Build(mesh,stadiumId);
+        mesh.Vertices.AddRange(InfieldSeatingMesh.Build(stadiumId,club).Vertices);
         var seatColors = new[] { club.Primary, club.Accent, new Color(227,196,171) };
         for (var segment = 0; segment < 64; segment++)
         {
@@ -273,7 +274,7 @@ public sealed class BaseballScene : IDisposable
                 var color = seatColors[(row + segment / 4) % seatColors.Length];
                 mesh.Box(seat + new Vector3(0, .35f, 0), new(1.45f, .35f, 1.4f), color);
                 mesh.Box(seat + new Vector3(0, .8f, -.55f), new(1.45f, .9f, .18f), color);
-                if (neutral is not null || (row == HomeRunFlight.LandingRow && segment == HomeRunFlight.LandingColumn) || (row * 7 + segment) % 3 == 0) continue;
+                if (neutral is not null || (row == HomeRunFlight.LandingRow && segment == HomeRunFlight.LandingColumn) || (stadiumId==0?!InfieldParks.Occupied(stadiumId,row,segment,1):(row * 7 + segment) % 3 == 0)) continue;
                 mesh.Box(seat + new Vector3(0, 1, 0), new(.65f, .9f, .5f), seatColors[(row * 3 + segment + 1) % 3]);
                 mesh.Box(seat + new Vector3(0, 1.7f, 0), new(.5f), new(233, 183, 143));
             }

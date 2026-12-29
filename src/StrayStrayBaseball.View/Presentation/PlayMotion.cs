@@ -17,10 +17,11 @@ internal static class PlayMotion
     public static float ActionSeconds(PlayEvent p)=>PlayTiming.ActionSeconds(p);
     public static float Duration(PlayEvent p)=>PlayTiming.Duration(p);
     public static bool IsExchange(PlayEvent? p,float age)=>p is {HalfEnded:true} && age>=ActionSeconds(p);
-    public static int Fielder(PlayEvent p)=>p.GroundBall?.FielderSlot??(p.Kind==PlayKind.GroundOut?(p.Number%2==0?3:4)
+    public static int Fielder(PlayEvent p)=>p.FoulCatch?.FielderSlot??p.GroundBall?.FielderSlot??(p.Kind==PlayKind.GroundOut?(p.Number%2==0?3:4)
         :p.Kind==PlayKind.FlyOut?5+p.Number%3:p.Number%2==0?5:7);
     public static Vector3 FieldTarget(PlayEvent p)
     {
+        if(p.FoulCatch is {} foul)return new(foul.X,0,foul.Z);
         if(p.GroundBall is {} ground)return ground.Target();
         var side=p.Number%2==0?1:-1;
         return p.Kind switch
@@ -132,7 +133,7 @@ internal static class PlayMotion
         var changing=play is {HalfEnded:true} && age>=action;
         List<ActorFrame> actors=[];
         var fielder=play is null?-1:Fielder(play);
-        var pickup=play?.GroundBall?.PickupSeconds??(play?.Kind==PlayKind.GroundOut?1.65f:play?.Kind==PlayKind.Double?3.1f:play?.Kind==PlayKind.FlyOut?3.0f:2.45f);
+        var pickup=play?.FoulCatch is not null?FoulCatchRules.CatchSeconds:play?.GroundBall?.PickupSeconds??(play?.Kind==PlayKind.GroundOut?1.65f:play?.Kind==PlayKind.Double?3.1f:play?.Kind==PlayKind.FlyOut?3.0f:2.45f);
         var fieldPlay=play is not null && play.Kind is PlayKind.GroundOut or PlayKind.FlyOut or PlayKind.Single or PlayKind.Double;
         var target=play is null?Vector3.Zero:FieldTarget(play);
         var stealing=play?.Kind is PlayKind.Steal or PlayKind.CaughtStealing;

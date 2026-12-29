@@ -45,6 +45,6 @@ public sealed class ScoreboardPanel(Texture2D pixel, JapaneseTextRenderer text, 
         Label(homeScore.ToString(), 500, 33, 54, 17, 13, cream);
         var status = finished ? ui["FULL TIME"] : ui.Format("boardStatus", inningNow, ui[bottomNow ? "bottom" : "top"], outsNow);
         Label(status, 556, 7, 384, 21, 16, cream);
-        Label(match.Rain is {} rain?ui[RainRules.Message(rain)]:SurfacePresentation.IrregularVisible(play,age)?ui[SurfacePresentation.IrregularMessageKey(play!,age)]:match.Fixture.Rainout?ui["rainout"]:play?.Change is {} c ? ui.Format("reliefBoard",c.Outgoing+1,c.Incoming+1) : broadcastPhase is not null ? ui[broadcastPhase] : pending ? ui["playPending"] : ui[match.LastPlay], 556, 30, 190, 20, 14, gold);
+        Label(play?.FoulCatch is not null&&age>=FoulCatchRules.CatchSeconds?ui["FOUL FLY"]:match.Rain is {} rain?ui[RainRules.Message(rain)]:SurfacePresentation.IrregularVisible(play,age)?ui[SurfacePresentation.IrregularMessageKey(play!,age)]:match.Fixture.Rainout?ui["rainout"]:play?.Change is {} c ? ui.Format("reliefBoard",c.Outgoing+1,c.Incoming+1) : broadcastPhase is not null ? ui[broadcastPhase] : pending ? ui["playPending"] : ui[match.LastPlay], 556, 30, 190, 20, 14, gold);
     }
 }

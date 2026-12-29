@@ -47,7 +47,7 @@ public sealed class StoryPanel : IDisposable
         var line = television ? broadcastSeconds >= HomeRunFlight.LandingTime ? "storyHomer" : "storyFly"
             : match.Finished ? "storyFinished" : paused ? "storyPaused" : match.LastPlay switch
             {
-                "OUT" => "storyOut", "SINGLE" => "storySingle", "DOUBLE" => "storyDouble",
+                "FOUL FLY" => "storyFoul", "OUT" => "storyOut", "SINGLE" => "storySingle", "DOUBLE" => "storyDouble",
                 "HOME RUN" => "storyHomer", "STEAL" => "storySteal", "CAUGHT STEALING" => "storyCaught", _ => "introCheer"
             };
         if (!match.Finished && !paused && match.LastBattingHome != match.Fixture.MoonAtHome)
@@ -56,6 +56,7 @@ public sealed class StoryPanel : IDisposable
         if(match.LastPlay=="PITCHING CHANGE"&&!paused)line="storyPitchChange";
         if(MatchDaylight.QuietExtra(match.Fixture,match.Inning))line="storyQuietExtra";
         if(irregular&&!paused)line="storyIrregular";
+        if(match.LastPlay=="FOUL FLY"&&!playPending&&!paused)line="storyFoul";
         if(match.Fixture.Rainout)line="storyRainout";
         if(match.Rain is {} rain)line=rain.Seconds<4?"rainStopping":rain.Seconds<8?RainRules.Message(rain):"rainCovering";
         var hint = returning ? "returningHint" : television ? "tvControls" : match.Finished ? "finished" : paused ? "paused" : "controls";

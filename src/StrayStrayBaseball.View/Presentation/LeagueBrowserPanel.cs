@@ -29,11 +29,13 @@ public sealed class LeagueBrowserPanel(Texture2D pixel,JapaneseTextRenderer text
             Label(site.HomeClubId is {} home?ui[Clubs.All[home].NameKey]:ui["stadiumNoHome"],456,378,485,11);
             Label(ui[site.HasLights?"stadiumLights":"stadiumNoLights"],456,398,485,11);
             var materials=GroundMaterials.For(site.Id);
-            Label(ui.Format("stadiumInfield",ui[GroundMaterials.Get(materials.Infield).NameKey]),456,419,485,11);
-            Label(ui.Format("stadiumOutfield",ui[GroundMaterials.Get(materials.Outfield).NameKey]),456,440,485,11);
+            Label(ui.Format("parkMaterials",ui[GroundMaterials.Get(materials.Infield).NameKey],ui[GroundMaterials.Get(materials.Outfield).NameKey]),456,416,485,11);
+            var park=InfieldParks.Get(site.Id);
+            Label(ui[InfieldParks.SeatingKey(park.Seating)],456,436,485,11);
+            Label(ui.Format("parkWidth",park.FoulWidth,ui[site.Id==0?"parkSparse":"parkLocal"]),456,456,485,11);
             var condition=StadiumConditions.Get(site.Id);
-            Label(ui[condition.ConstraintKey],456,461,485,11,gold);
-            Label(ui[condition.BudgetKey],456,482,485,11);
+            Label(ui[condition.ConstraintKey],456,476,485,10,gold);
+            Label(ui[site.Id==0?"parkMoonEmpty":condition.BudgetKey],456,496,485,10);
         }else if(live is not null){
             for(var i=0;i<live.Games.Count;i++){var game=live.Games[i];var m=game.Match;var y=360+i*23;
                 if(game==live.Watched)batch.Draw(pixel,new Rectangle(12,y,936,22),new Color(54,71,84));

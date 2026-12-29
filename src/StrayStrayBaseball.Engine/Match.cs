@@ -36,6 +36,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
         var steal=play.Kind==PlayKind.Steal&&play.Movements.Any(m=>m.Slot==slot)?1:0;
         return new(value.PlateAppearances-plate,value.Hits-hit,value.Runs-runs,value.Steals-steal);
     }
+    public int ParkVersion {get;private set;}=1;
     public int WeatherVersion {get;private set;}=1;
     public RainState? Rain {get;private set;}
     public bool NoGame=>Fixture.Rainout||Rain is {Official:false};
@@ -71,10 +72,10 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
     public MatchState Capture()=>new(random.State,1,Inning,Bottom,Outs,HomeScore,AwayScore,
         (int[])HomeInnings.Clone(),(int[])AwayInnings.Clone(),(int[])BaseRunners.Clone(),
         homeBatter,awayBatter,playNumber,Finished,FavorRookie,LastBattingHome,LastPlay,LastEvent,
-        new(statsSince,baselineHome,baselineAway,(PlayerStats[])homeStats.Clone(),(PlayerStats[])awayStats.Clone()),new(Pitcher(true),Pitcher(false)),new((int[])homeOrder.Clone(),(int[])awayOrder.Clone(),usedHome.Order().ToArray(),usedAway.Order().ToArray(),homeRelief,awayRelief),new(homePitching.ToArray(),awayPitching.ToArray(),CompletePitchingHistory),SurfaceVersion,WeatherVersion,Rain);
+        new(statsSince,baselineHome,baselineAway,(PlayerStats[])homeStats.Clone(),(PlayerStats[])awayStats.Clone()),new(Pitcher(true),Pitcher(false)),new((int[])homeOrder.Clone(),(int[])awayOrder.Clone(),usedHome.Order().ToArray(),usedAway.Order().ToArray(),homeRelief,awayRelief),new(homePitching.ToArray(),awayPitching.ToArray(),CompletePitchingHistory),SurfaceVersion,WeatherVersion,Rain,ParkVersion);
     public static Match Restore(MatchState state,Fixture fixture)
     {
-        if(state.WeatherVersion is <0 or >1 || state.Rain is {} weather&&(state.WeatherVersion==0||!state.Finished||!ClubRegions.Get(fixture.Home.Id).Outdoor||!double.IsFinite(weather.Seconds)||weather.Seconds is <0 or >32||weather.Official!=RainRules.CompletedFive(state.Inning)) || state.SurfaceVersion is <0 or >1 || state.RandomVersion!=1 || state.RandomState==0 || state.Inning is <1 or >12 ||
+        if(state.ParkVersion is <0 or >1 || state.WeatherVersion is <0 or >1 || state.Rain is {} weather&&(state.WeatherVersion==0||!state.Finished||!ClubRegions.Get(fixture.Home.Id).Outdoor||!double.IsFinite(weather.Seconds)||weather.Seconds is <0 or >32||weather.Official!=RainRules.CompletedFive(state.Inning)) || state.SurfaceVersion is <0 or >1 || state.RandomVersion!=1 || state.RandomState==0 || state.Inning is <1 or >12 ||
             state.Outs is <0 or >2 || state.HomeBatter is <0 or >8 || state.AwayBatter is <0 or >8 ||
             state.HomeScore<0 || state.AwayScore<0 || state.PlayNumber<0 ||
             state.HomeInnings is null || state.AwayInnings is null || !new[]{9,12}.Contains(state.HomeInnings.Length) || state.AwayInnings.Length!=state.HomeInnings.Length || state.Inning>state.HomeInnings.Length || state.BaseRunners?.Length!=3 ||
@@ -85,7 +86,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
             (state.Finished && state.Rain is null && (state.Inning<9 || !state.Bottom)))
             throw new InvalidDataException("Invalid match state.");
         var result=new Match(7,fixture);
-        result.WeatherVersion=state.WeatherVersion;result.Rain=state.Rain;result.SurfaceVersion=state.SurfaceVersion;result.random.State=state.RandomState;result.Inning=state.Inning;result.Bottom=state.Bottom;
+        result.ParkVersion=state.ParkVersion;result.WeatherVersion=state.WeatherVersion;result.Rain=state.Rain;result.SurfaceVersion=state.SurfaceVersion;result.random.State=state.RandomState;result.Inning=state.Inning;result.Bottom=state.Bottom;
         result.Outs=state.Outs;result.HomeScore=state.HomeScore;result.AwayScore=state.AwayScore;
         state.HomeInnings.CopyTo(result.HomeInnings,0);state.AwayInnings.CopyTo(result.AwayInnings,0);
         state.BaseRunners.CopyTo(result.BaseRunners,0);
@@ -117,7 +118,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
                 history.Home.Any(i=>!result.usedHome.Contains(i))||history.Away.Any(i=>!result.usedAway.Contains(i)))throw new InvalidDataException("Invalid pitching history.");
             result.homePitching.AddRange(history.Home);result.awayPitching.AddRange(history.Away);result.CompletePitchingHistory=history.Complete;
         }else result.CompletePitchingHistory=state.PlayNumber==0&&!state.Finished;
-        if(!new[]{"PLAY BALL","OUT","SINGLE","DOUBLE","HOME RUN","STEAL","CAUGHT STEALING","FULL TIME","PITCHING CHANGE"}.Contains(state.LastPlay))
+        if(!new[]{"PLAY BALL","OUT","SINGLE","DOUBLE","HOME RUN","STEAL","CAUGHT STEALING","FULL TIME","PITCHING CHANGE","FOUL FLY"}.Contains(state.LastPlay))
             throw new InvalidDataException("Unknown saved play.");
         if(state.LastEvent is {} p)
         {
@@ -128,6 +129,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
                 p.Movements.Any(m=>m.Slot is <0 or >8 || m.From is <0 or >3 || m.To<m.From || m.To>4) ||
                 p.AwayScoreBefore<0 || p.HomeScoreBefore<0 || p.AwayScoreBefore>state.AwayScore || p.HomeScoreBefore>state.HomeScore)
                 throw new InvalidDataException("Invalid saved animation event.");
+            if(p.FoulCatch is {} foul){if(state.ParkVersion==0||p.GroundBall is not null)throw new InvalidDataException("Unexpected foul catch rules.");FoulCatchRules.Validate(foul,fixture.Home.Id,p.Kind);}
             if(p.GroundBall is {} ground){if(state.SurfaceVersion==0)throw new InvalidDataException("Legacy match contains new surface rules.");GroundBallTrajectory.Validate(ground,fixture.Home.Id,p.Kind);}
             if(p.Kind==PlayKind.PitchingChange){
                 var c=p.Change;
@@ -168,17 +170,19 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
         var kind=roll<(rookie ? .66 : .64)
             ? roll<.27?PlayKind.GroundOut:roll<.48?PlayKind.FlyOut:PlayKind.Strikeout
             : roll>(rookie ? .93 : .96)?PlayKind.HomeRun:roll>.88?PlayKind.Double:PlayKind.Single;
+        var foul=ParkVersion==0?null:FoulCatchGenerator.Create(kind,Fixture.Home.Id,playNumber+1,random);
+        if(foul is not null){Resolve(PlayKind.FlyOut,foul:foul);return;}
         var surface=SurfaceVersion==0?new GroundBallResult(kind,null):GroundBallGenerator.Create(kind,Fixture.Home.Id,playNumber+1,random);
         Resolve(surface.Kind,surface.Path);
     }
     // Deterministic fixtures for motion/rules checks; never called by normal input.
-    internal void ResolveForCheck(PlayKind kind,GroundBallPath? ground=null)
+    internal void ResolveForCheck(PlayKind kind,GroundBallPath? ground=null,FoulCatchPath? foul=null)
     {
         if(Finished)throw new InvalidOperationException("Cannot resolve a finished match.");
         if(kind==PlayKind.PitchingChange){if(!ChangePitcher(!Bottom))throw new InvalidOperationException("No relief player available.");return;}
         if((kind is PlayKind.Steal or PlayKind.CaughtStealing) && StealableBase<0)
             throw new InvalidOperationException("No legal runner can steal.");
-        if(ground is not null)GroundBallTrajectory.Validate(ground,Fixture.Home.Id,kind);Resolve(kind,ground);
+        if(foul is not null)FoulCatchRules.Validate(foul,Fixture.Home.Id,kind);if(ground is not null)GroundBallTrajectory.Validate(ground,Fixture.Home.Id,kind);Resolve(kind,ground,foul);
     }
     private bool ChangePitcher(bool home)
     {
@@ -195,7 +199,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
             (int[])BaseRunners.Clone(),(int[])BaseRunners.Clone(),[],false,false,AwayScore,HomeScore,new(home,outgoing,incoming));
         return true;
     }
-    private void Resolve(PlayKind kind,GroundBallPath? ground=null)
+    private void Resolve(PlayKind kind,GroundBallPath? ground=null,FoulCatchPath? foul=null)
     {
         var pitching=Bottom?awayPitching:homePitching;var pitcher=Pitcher(!Bottom);if(!pitching.Contains(pitcher))pitching.Add(pitcher);
         for(var i=0;i<3;i++)
@@ -264,6 +268,7 @@ public sealed class Match(int seed, Fixture? fixture = null,int[]? homeLineup=nu
                 if(Inning>=10){var next=BatterSlot;BaseRunners[0]=(next+8)%9;BaseRunners[1]=(next+7)%9;Bases[0]=Bases[1]=true;}}
         }
         LastEvent=new(++playNumber,kind,battingHome,inning,outs,batter,before,after,
-            movements.AsReadOnly(),halfEnded,Finished,awayScore,homeScore,GroundBall:ground);
+            movements.AsReadOnly(),halfEnded,Finished,awayScore,homeScore,GroundBall:ground,FoulCatch:foul);
+        if(foul is not null&&!Finished)LastPlay="FOUL FLY";
     }
 }

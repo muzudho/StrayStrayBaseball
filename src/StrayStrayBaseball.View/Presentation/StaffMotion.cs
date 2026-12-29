@@ -63,9 +63,9 @@ internal static class StaffMotion
         }
         var call=play is not null&&play.Change is null&&age>=PlayMotion.ActionSeconds(play)-.6f&&age<=PlayMotion.ActionSeconds(play)+1.0f?1f:0f;
         result.Add(new(StaffRole.PlateUmpire,null,false,new(0,0,3.25f),MathF.PI,Signal:play?.Kind==PlayKind.Strikeout?call:0));
-        result.Add(new(StaffRole.FirstUmpire,null,false,new(23,0,-14),-MathF.PI/2,Signal:play?.Kind==PlayKind.GroundOut?call:0));
+        result.Add(new(StaffRole.FirstUmpire,null,false,new(23,0,-14),-MathF.PI/2,Signal:play?.Kind==PlayKind.GroundOut||play?.FoulCatch?.FielderSlot==1?call:0));
         result.Add(new(StaffRole.SecondUmpire,null,false,new(4.2f,0,-44),0,Signal:play?.Kind==PlayKind.CaughtStealing?call:0));
-        result.Add(new(StaffRole.ThirdUmpire,null,false,new(-23,0,-14),MathF.PI/2));
+        result.Add(new(StaffRole.ThirdUmpire,null,false,new(-23,0,-14),MathF.PI/2,Signal:play?.FoulCatch?.FielderSlot==2?call:0));
         return result;
     }
 }

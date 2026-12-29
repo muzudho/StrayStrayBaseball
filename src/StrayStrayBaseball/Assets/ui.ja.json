@@ -55,7 +55,7 @@
   "shortRail": "ローラーズ",
   "shortGarden": "ブルーマーズ",
   "shortDelivery": "ダッシャーズ",
-  "groundMoon": "宵闇の街角球場",
+  "groundMoon": "宵待街角グラウンド",
   "groundRail": "星屑環状線レールヤード",
   "groundGarden": "朝霧段々畑ガーデン球場",
   "groundDelivery": "雷鳴湾岸パーセル埠頭球場",
@@ -524,5 +524,16 @@
   "rainStopping": "降雨のため試合を中断します",
   "rainCalled": "降雨コールド・試合成立",
   "rainNoGame": "ノーゲーム",
-  "rainCovering": "球場スタッフが青いシートでマウンドと各塁を保護しています。"
+  "rainCovering": "球場スタッフが青いシートでマウンドと各塁を保護しています。",
+  "FOUL FLY": "ファールフライ・アウト",
+  "infieldStand": "内野：段々のスタンド席",
+  "infieldBenches": "内野：地面に置いたベンチ",
+  "infieldWall": "内野：ビルの壁・客席なし",
+  "infieldNone": "内野：客席なし",
+  "parkWidth": "ファール幅：約{0}m／{1}",
+  "parkMoonEmpty": "立派な内外野席、でも客はまばら。お金で客までは集まらない。",
+  "parkMaterials": "内野：{0}／外野：{1}",
+  "parkSparse": "観客はまばら",
+  "parkLocal": "地域の小さな観客席",
+  "storyFoul": "ファールグラウンドまで追って捕球！　広い球場が投手を助けましたわね。"
 }
