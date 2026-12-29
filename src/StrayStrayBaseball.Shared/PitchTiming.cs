@@ -8,6 +8,7 @@ public sealed record PitchTiming(int Kph, int WaitingKph, float ErrorMs, bool Le
 public static class TimingRules
 {
     public const float PitchDistance=18.4f, DegreesPerMs=.5f, FairLimit=40;
+    public const int TimingJitterMs=25;
     public static TimingProfile Profile(int club,int member){
         var key=club*31+member*7;
         return new(key%11==0?BatSide.Switch:key%3==0?BatSide.Left:BatSide.Right,

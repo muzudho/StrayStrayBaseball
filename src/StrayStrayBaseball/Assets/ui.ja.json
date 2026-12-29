@@ -563,5 +563,21 @@
   "scoutHomer": "この打球は要注意ですわ。\n配球と守備を\n見直しましょう。",
   "scoutHit": "守備位置と打球の方向も、\nメモしておきますわ。",
   "scoutOut": "打者のタイミングと\n守備の動きを\n記録しますわ。",
-  "scoutRunning": "走り出すタイミングと、\n捕手の送球に\n注目ですわ。"
+  "scoutRunning": "走り出すタイミングと、\n捕手の送球に\n注目ですわ。",
+  "personalOpen": "個人データ →",
+  "personalBack": "← 一覧に戻る",
+  "personalListHelp": "行クリック／↑↓で選択＋Enter：個人データ　左右：一覧切替　T：チーム切替",
+  "personalDetailHelp": "Enter／一覧に戻る：元の一覧へ　↑↓：選手切替　T：チーム切替",
+  "personalBatHeading": "打者のタイミング",
+  "personalPitchHeading": "投手としての球速",
+  "personalStance": "打席",
+  "personalWait": "待っている球速",
+  "personalContactMs": "振る目安（投球後）",
+  "personalTimingSpread": "共通のタイミング幅",
+  "personalMilliseconds": "約 {0} ms",
+  "personalPitchStatus": "投手区分",
+  "personalRegistered": "登板対象・登板履歴あり",
+  "personalReserve": "投手配置時の予備値",
+  "personalMaximum": "最高球速",
+  "personalLiveStats": "現在：{0}　｜　この試合：打席 {1}　安打 {2}　得点 {3}　盗塁 {4}"
 }

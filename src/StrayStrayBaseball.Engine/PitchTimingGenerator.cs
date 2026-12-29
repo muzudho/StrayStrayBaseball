@@ -12,7 +12,7 @@ internal static class PitchTimingGenerator
         var minimum=Math.Max(100,pitcher.MaxKph-18);
         var kph=minimum+(int)(sample%(uint)(pitcher.MaxKph-minimum+1));
         var left=batter.Batting==BatSide.Left||batter.Batting==BatSide.Switch&&(defense.Id+match.Pitcher(!play.BattingHome))%3!=0;
-        var jitter=(int)(Mix(sample)%51)-25;
+        var jitter=(int)(Mix(sample)%(uint)(2*TimingRules.TimingJitterMs+1))-TimingRules.TimingJitterMs;
         var error=TimingRules.ArrivalMs(batter.WaitingKph)+jitter-TimingRules.ArrivalMs(kph);
         return new(kph,batter.WaitingKph,error,left,TimingRules.Angle(error,left));
     }
