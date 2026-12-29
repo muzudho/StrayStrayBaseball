@@ -17,6 +17,18 @@ internal static class StaffMotion
         // Enter the shared stair aisle before using the existing unobstructed route.
         path[1]=new(home?26:-26,Dugouts.FloorY,-12.2f);return path;
     }
+    internal static int Announcer(Match match,bool home,PlayEvent? play){
+        var order=match.Lineup(home);var change=play?.Change;
+        return new[]{11,13,14}.FirstOrDefault(member=>!order.Contains(member)&&
+            !(change?.Home==home&&(change.Outgoing==member||change.Incoming==member)),11);
+    }
+    private static StaffActor Announce(StaffActor actor,bool home,int member,float age){
+        var path=ManagerPath(home).ToList();path[0]=BenchForMember(home,member);
+        path[1]=new(home?26:-26,Dugouts.FloorY,path[0].Z);
+        return age<10?Travel(actor with{Facing=0},path,age/8,age,1,0)
+            :age<14?actor with{Position=path[^1],Facing=0,Sit=0,Signal=1}
+            :Travel(actor,path.AsEnumerable().Reverse().ToArray(),(age-14)/10,age,0,1);
+    }
     private static float Facing(Vector3 direction,float fallback)=>direction.LengthSquared()<.00001f?fallback:MathF.Atan2(direction.X,direction.Z);
     private static StaffActor Travel(StaffActor actor,IReadOnlyList<Vector3> path,float progress,float age,float startSit,float endSit)
     {
@@ -36,12 +48,8 @@ internal static class StaffMotion
             var home=club.Id==match.Fixture.Home.Id;var benchFacing=home?-MathF.PI/2:MathF.PI/2;
             bool InPlay(int member)=>match.Lineup(home).Contains(member)||play?.Change is {} moving&&moving.Home==home&&(moving.Outgoing==member||moving.Incoming==member);
             var manager=new StaffActor(StaffRole.Manager,club,home,ManagerBench(home),benchFacing,Sit:1);
-            if(play?.Change is {} c&&c.Home==home){
-                var path=ManagerPath(home);
-                manager=age<10?Travel(manager with{Facing=0},path,age/8,age,1,0)
-                    :age<14?manager with{Position=path[^1],Facing=0,Sit=0,Signal=1}
-                    :Travel(manager,path.Reverse().ToArray(),(age-14)/10,age,0,1);
-            }
+            if(play?.Change is {} c&&c.Home==home&&Announcer(match,home,play)==11)
+                manager=Announce(manager,home,11,age);
             if(!InPlay(11))result.Add(manager);
             if(!InPlay(12))result.Add(new(StaffRole.Scorer,club,home,ScorerBench(home),benchFacing,Gait:age*2,Sit:1));
             if(!InPlay(15))result.Add(new(StaffRole.Owner,club,home,BenchForMember(home,15),benchFacing,Sit:1));
@@ -58,11 +66,18 @@ internal static class StaffMotion
                     else if(!play!.GameEnded){var route=PlayMotion.ExitPath(home,0,box).ToList();route[0]=bench;
                         actor=Travel(actor with{Facing=first?-MathF.PI/2:MathF.PI/2},route,exchange,age,1,0);}
                 }
+                if(play?.Change is {} substitution&&substitution.Home==home&&Announcer(match,home,play)==(first?13:14))
+                    actor=Announce(actor,home,first?13:14,age);
                 result.Add(actor);
             }
         }
         var call=play is not null&&play.Change is null&&age>=PlayMotion.ActionSeconds(play)-.6f&&age<=PlayMotion.ActionSeconds(play)+1.0f?1f:0f;
-        result.Add(new(StaffRole.PlateUmpire,null,false,new(0,0,3.25f),MathF.PI,Signal:play?.Kind==PlayKind.Strikeout?call:0));
+        var plate=new StaffActor(StaffRole.PlateUmpire,null,false,new(0,0,3.25f),MathF.PI,Signal:play?.Kind==PlayKind.Strikeout?call:0);
+        if(play?.Change is not null){
+            Vector3[] path=[new(0,0,3.25f),new(1.8f,0,-15.5f)];
+            plate=age<14?Travel(plate,path,age/8,age,0,0):Travel(plate,path.Reverse().ToArray(),(age-14)/10,age,0,0);
+        }
+        result.Add(plate);
         result.Add(new(StaffRole.FirstUmpire,null,false,new(23,0,-14),-MathF.PI/2,Signal:play?.Kind==PlayKind.GroundOut||play?.FoulCatch?.FielderSlot==1?call:0));
         result.Add(new(StaffRole.SecondUmpire,null,false,new(4.2f,0,-44),0,Signal:play?.Kind==PlayKind.CaughtStealing?call:0));
         result.Add(new(StaffRole.ThirdUmpire,null,false,new(-23,0,-14),MathF.PI/2,Signal:play?.FoulCatch?.FielderSlot==2?call:0));

@@ -15,6 +15,8 @@ public sealed partial class BaseballGame : Game
     private BaseballScene scene = null!;
     private NightSkyBackdrop nightSky = null!;
     private StoryPanel story = null!;
+    private FacePortraits portraits=null!;
+    private FaceCutins faceCutins=null!;
     private ScoreboardPanel scoreboard = null!;
     private ClubPresentation clubs = null!;
     private PlayerDataPanel playerData = null!;
@@ -96,11 +98,13 @@ public sealed partial class BaseballGame : Game
         scene = new BaseballScene(GraphicsDevice);
         nightSky = new NightSkyBackdrop(GraphicsDevice);
         story = new StoryPanel(GraphicsDevice, pixel, textRenderer, ui);
+        portraits=new FacePortraits(GraphicsDevice,story.OwnerPortrait,story.UmpirePortrait);
+        faceCutins=new FaceCutins(pixel,textRenderer,ui,portraits);
         clubs = new ClubPresentation(GraphicsDevice, pixel, textRenderer, ui);
         scoreboard = new ScoreboardPanel(pixel, textRenderer, ui, clubs);
-        playerData=new PlayerDataPanel(pixel,textRenderer,ui,clubs);
+        playerData=new PlayerDataPanel(pixel,textRenderer,ui,clubs,portraits);
         standings=new StandingsPanel(pixel,textRenderer,ui,clubs);
-        lowerViews=new LowerViewSelector(pixel,textRenderer,ui);browser=new LeagueBrowserPanel(pixel,textRenderer,ui);clubData=new ClubDataPanel(pixel,textRenderer,ui,clubs);cameraPanel=new CameraPanel(pixel,textRenderer,ui);
+        lowerViews=new LowerViewSelector(pixel,textRenderer,ui);browser=new LeagueBrowserPanel(pixel,textRenderer,ui);clubData=new ClubDataPanel(pixel,textRenderer,ui,clubs,portraits);cameraPanel=new CameraPanel(pixel,textRenderer,ui);
         InitializePersistence();
     }
 
@@ -271,18 +275,33 @@ public sealed partial class BaseballGame : Game
 
     private void ConfigureInspection()
     {
-        var count = leagueTourTest ? 80 : staffTourTest ? 20 : rosterTourTest ? 12 : motionTourTest ? 12 : dugoutTourTest ? 1 : clubTourTest ? 12 : levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
+        var count = leagueTourTest ? 106 : staffTourTest ? 20 : rosterTourTest ? 12 : motionTourTest ? 12 : dugoutTourTest ? 1 : clubTourTest ? 12 : levelTourTest ? 5 : resizeTest ? ResizeCases.Length : 3;
         if (renderedFrames >= count)
         {
             if (!leagueTourTest && !staffTourTest && !rosterTourTest && !motionTourTest && (match.Inning != 1 || match.Outs != 0 || match.HomeScore != 0 || match.AwayScore != 0))
                 throw new InvalidOperationException("Match advanced during the opening inspection.");
-            Console.WriteLine(leagueTourTest ? "League tour PASS: 80 league, seating, foul catches, material surfaces, constrained grounds and rain-cover frames." : staffTourTest ? "Staff tour PASS: 20 bench, umpire, coach, home/away relief and live roster frames." : rosterTourTest ? "Player data tour PASS: twelve list/detail, own/opponent, hit/steal and exchange views; drawing did not mutate the match." : motionTourTest ? "Motion tour PASS: 12 pitch, hit, steal, fielding, throw, exchange and dugout frames." : dugoutTourTest ? "Dugout tour PASS: excavated floor, retaining walls, steps and benches rendered." : clubTourTest ? "Club tour PASS: 6 home/away series fixtures, 4 grounds and 12 field/uniform renders." : levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
+            Console.WriteLine(leagueTourTest ? "League tour PASS: 106 league, portraits, possession/relief cut-ins, roster previews, seating and rain-cover frames." : staffTourTest ? "Staff tour PASS: 20 bench, umpire, coach, home/away relief and live roster frames." : rosterTourTest ? "Player data tour PASS: twelve list/detail, own/opponent, hit/steal and exchange views; drawing did not mutate the match." : motionTourTest ? "Motion tour PASS: 12 pitch, hit, steal, fielding, throw, exchange and dugout frames." : dugoutTourTest ? "Dugout tour PASS: excavated floor, retaining walls, steps and benches rendered." : clubTourTest ? "Club tour PASS: 6 home/away series fixtures, 4 grounds and 12 field/uniform renders." : levelTourTest ? $"Level tour PASS: 5 venue views; {scene.TriangleCount} terrain, scenery and stadium triangles." : resizeTest ? "Resize PASS: 5 native window sizes, 16:9 content, night sky margins and all scene types." : "Intro PASS: Lilifa, umpire and 3D match rendered in the 50/10/40 layout.");
             Exit(); return;
         }
         if (configuredTestFrame == renderedFrames) return;
         configuredTestFrame = renderedFrames;
+        if(resizeTest){live=null;match=new Match(7);activePlay=null;elapsed=.2;}
         if(leagueTourTest){
             var i=renderedFrames;playing=true;introActive=false;television=false;centerCamera=false;
+            if(i>=80){
+                lowerViews.Close();live=null;activePlay=null;elapsed=.2;paused=false;match=new Match(7);
+                ApplyCamera(CameraPreset.Wide);SelectLower(LowerView.Owner);
+                playerData.Source=playerData.Page=playerData.Selected=playerData.SelectedMember=playerData.SelectedPitcher=0;
+                clubData.ClubId=clubData.Group=clubData.Selected=0;
+                if(i is >=82 and <=84){match=MotionChecks.Example(PlayKind.GroundOut);activePlay=match.LastEvent;elapsed=PlayMotion.PickupSeconds(activePlay!)+(i==82?.1:i==83?.8:PlayTiming.ActionSeconds(activePlay!)-PlayMotion.PickupSeconds(activePlay!)+.4);}
+                else if(i==81)elapsed=.9;
+                else if(i is >=85 and <=87){match=MotionChecks.Example(i==85?PlayKind.Strikeout:i==86?PlayKind.Steal:PlayKind.CaughtStealing);activePlay=match.LastEvent;elapsed=i==87?2.6:.5;}
+                else if(i is >=88 and <=90){match=i==90?PortraitChecks.CoachExample():StaffChecks.ChangeExample(i==88);activePlay=match.LastEvent;elapsed=11;}
+                else if(i is >=91 and <=95||i==98){SelectLower(LowerView.Players);playerData.Page=i==92?2:i==93?3:i==98?1:0;playerData.Selected=i==91?4:i==92?1:i==95?2:0;playerData.SelectedMember=i==93?15:0;if(i is 94 or 95)playerData.Source=2;}
+                else if(i is 96 or 97){SelectLower(LowerView.ClubData);clubData.Group=i==96?1:2;clubData.Selected=i==97?5:0;}
+                else if(i>=99){var id=i-99;var club=Clubs.All[id];match=new Match(7,new Fixture(Clubs.All[id==1?2:1],club,1,1));SelectLower(LowerView.Players);playerData.Selected=new[]{0,2,3,1,0,7,1}[id];}
+                scene.SetFixture(match.Fixture);rosterInspectionState=System.Text.Json.JsonSerializer.Serialize(match.Capture());return;
+            }
             if(i>=74){
                 lowerViews.Close();live=null;match=InfieldChecks.Example(i<77?0:1,i<77?1:-1);activePlay=match.LastEvent;paused=false;
                 ApplyCamera(CameraPreset.Action);SelectLower(LowerView.Owner);
@@ -502,6 +521,7 @@ public sealed partial class BaseballGame : Game
                 textRenderer.Draw(ui.Format("uniformInfo",ui[Clubs.Player(offense,displayMatch.PlayerIndex(offense.Id==f.Home.Id,slot,displayPlay,(float)displayAge)).OccupationKey],ui[Clubs.Player(defense,8).OccupationKey]),
                     new Rectangle(358,216,582,20),cream,11);
             }
+            if(!introActive&&CurrentLowerView!=LowerView.Stadiums)faceCutins.Draw(batch,displayTelevision?cameraDemoMatch??displayMatch:displayMatch,cameraDemo?cameraDemoMatch?.LastEvent:displayPlay,(float)displayAge,ClubPresentation.ShowScoreHeader(displayMatch,displayPlay,(float)displayAge),displayTelevision,scene.Seconds);
             lowerViews.Draw(batch,CurrentLowerView);
         }
         else
@@ -603,7 +623,7 @@ public sealed partial class BaseballGame : Game
     {
         Window.ClientSizeChanged -= OnWindowSizeChanged;
         if(!channelExiting)TrySave();
-        branding.Dispose(); clubs.Dispose(); story.Dispose(); nightSky.Dispose(); scene.Dispose(); textRenderer.Dispose(); canvas.Dispose(); title.Dispose(); pixel.Dispose(); batch.Dispose();
+        branding.Dispose(); portraits.Dispose(); clubs.Dispose(); story.Dispose(); nightSky.Dispose(); scene.Dispose(); textRenderer.Dispose(); canvas.Dispose(); title.Dispose(); pixel.Dispose(); batch.Dispose();
         base.UnloadContent();
     }
 }

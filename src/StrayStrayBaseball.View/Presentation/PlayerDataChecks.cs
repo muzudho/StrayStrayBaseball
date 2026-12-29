@@ -63,7 +63,7 @@ public static class PlayerDataChecks
                 if(member.InterpreterId is {} id){var interpreter=all.Single(m=>m.Id==id);if(interpreter.Player||interpreter.Squad!=ClubSquad.Staff||interpreter.RoleKey!="roleInterpreter")throw new Exception("Interpreter link is invalid.");}
             }
         }
-        var panel=new ClubDataPanel(null!,null!,null!,null!);panel.MoveGroup(1);panel.Move(8);if(panel.Selected!=8||panel.Group!=1)throw new Exception("Farm roster could not scroll.");panel.MoveGroup(1);panel.CycleClub();if(panel.ClubId!=1||panel.Selected!=0)throw new Exception("Club switch did not reset selection.");
+        var panel=new ClubDataPanel(null!,null!,null!,null!,null!);panel.MoveGroup(1);panel.Move(8);if(panel.Selected!=8||panel.Group!=1)throw new Exception("Farm roster could not scroll.");panel.MoveGroup(1);panel.CycleClub();if(panel.ClubId!=1||panel.Selected!=0)throw new Exception("Club switch did not reset selection.");
     }
     private static void CheckPitchersAndHeader(){
         var m=new Match(7);var club=m.Fixture.Home;
@@ -79,7 +79,7 @@ public static class PlayerDataChecks
         if(outgoingBefore.Profile.BattingOrder!=1||outgoingAfter.Profile.BattingOrder!=0||outgoingAfter.Profile.PositionKey!="posReserve"||outgoingAfter.StateKey!="pitchUsed"||incomingAfter.Profile.BattingOrder!=1||captured!=JsonSerializer.Serialize(m.Capture()))throw new Exception("Member detail did not reconcile with the visible pitching lineup.");
         m.ResolveForCheck(PlayKind.Strikeout);
         if(!m.PitchingOrder(true).SequenceEqual(new[]{0,9})||PitcherDataView.Rows(m,club,null,0).Single(p=>p.Profile.Number==10).StateKey!="pitchCurrent")throw new Exception("Actual pitcher appearance was not recorded.");
-        var pagePanel=new PlayerDataPanel(null!,null!,null!,null!){Page=2,Selected=7};pagePanel.Move(1);if(pagePanel.Selected!=8)throw new Exception("Fielder selection lost catcher position.");
+        var pagePanel=new PlayerDataPanel(null!,null!,null!,null!,null!){Page=2,Selected=7};pagePanel.Move(1);if(pagePanel.Selected!=8)throw new Exception("Fielder selection lost catcher position.");
         var restored=Match.Restore(m.Capture(),m.Fixture);if(!restored.PitchingOrder(true).SequenceEqual(new[]{0,9}))throw new Exception("Pitching history did not resume.");
         var legacy=Match.Restore(m.Capture() with{Pitching=null},m.Fixture);if(legacy.CompletePitchingHistory||PitcherDataView.Rows(legacy,club,null,0).Single(p=>p.Profile.Number==11).StateKey!="pitchUnknown")throw new Exception("Missing legacy history was fabricated.");
         var scoring=new Match(10);scoring.ResolveForCheck(PlayKind.HomeRun);var scorePlay=scoring.LastEvent!;var reveal=PlayTiming.ActionSeconds(scorePlay);

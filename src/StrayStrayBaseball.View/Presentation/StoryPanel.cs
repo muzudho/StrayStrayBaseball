@@ -9,6 +9,8 @@ public sealed class StoryPanel : IDisposable
     private readonly Texture2D[] backgrounds;
     public int DayPhase {get;set;}=2;
     private readonly Texture2D lilifa, umpire, circle, tail, pixel;
+    internal Texture2D OwnerPortrait=>lilifa;
+    internal Texture2D UmpirePortrait=>umpire;
     private readonly JapaneseTextRenderer text;
     private readonly UiCatalog ui;
     private static readonly Color Ink = new(27, 34, 59), Paper = new(255, 248, 227);

@@ -126,8 +126,9 @@ public sealed class BaseballScene : IDisposable
             else camera = (target + new Vector3(22,14,31), target, 48);
         }
         if(play?.Change is {} change && !centerCamera && !DugoutCamera && VenueView==0 && !UniformCamera && !SupporterCamera){
-            var manager=frame.Staff!.FirstOrDefault(a=>a.Role==StaffRole.Manager&&a.Home==change.Home);
-            var target=(manager?.Position??frame.Actors.First(a=>a.Home==change.Home&&a.PlayerIndex==11).Position)+Vector3.Up;
+            var announcer=StaffMotion.Announcer(match,change.Home,play);
+            var manager=frame.Staff!.FirstOrDefault(a=>StaffMotion.Member(a.Role)==announcer&&a.Home==change.Home);
+            var target=(manager?.Position??frame.Actors.First(a=>a.Home==change.Home&&a.PlayerIndex==announcer).Position)+Vector3.Up;
             camera=cycle<8||cycle>14?(target+new Vector3(11,5,12),target,38):(new(8,4,-9),new(-.5f,1,-18),32);
         }
         if(ActionCamera&&!centerCamera&&VenueView==0&&play?.GroundBall is {Boundary:{Irregular:true}} path){

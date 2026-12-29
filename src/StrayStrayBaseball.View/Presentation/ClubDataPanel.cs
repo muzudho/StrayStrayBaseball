@@ -2,7 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StrayStrayBaseball.Text;
 namespace StrayStrayBaseball.Presentation;
-public sealed class ClubDataPanel(Texture2D pixel,JapaneseTextRenderer text,UiCatalog ui,ClubPresentation clubs)
+public sealed class ClubDataPanel(Texture2D pixel,JapaneseTextRenderer text,UiCatalog ui,ClubPresentation clubs,FacePortraits portraits)
 {
     public int ClubId {get;set;}
     public int Group {get;set;}
@@ -28,19 +28,19 @@ public sealed class ClubDataPanel(Texture2D pixel,JapaneseTextRenderer text,UiCa
         Label(ui["tabClubData"],16,331,180,15,Mint);clubs.Badge(batch,club,new(194,328,26,25));Label(ui[club.NameKey],228,331,468,13);
         batch.Draw(pixel,ClubButton,club.Primary);Label(ui["clubDataNextClub"],714,331,220);
         for(var i=0;i<3;i++){var button=GroupButton(i);batch.Draw(pixel,button,Group==i?new Color(58,69,86):new Color(39,42,64));Label(ui.Format("clubDataGroupCount",ui[new[]{"clubFirst","clubFarm","clubStaff"}[i]],all.Count(m=>(int)m.Squad==i)),button.X+9,button.Y+2,155,12,Group==i?Mint:Paper);}
-        foreach(var (key,x,width) in new[]{("dataNumber",14,32),("dataName",53,175),("rosterRole",237,132),("dataJob",379,208)})Label(ui[key],x,379,width,10,Gold);
+        foreach(var (key,x,width) in new[]{("dataNumber",14,32),("dataName",70,158),("rosterRole",237,132),("dataJob",379,208)})Label(ui[key],x,379,width,10,Gold);
         var first=Selected/8*8;
         for(var i=first;i<Math.Min(first+8,rows.Count);i++){var m=rows[i];var y=397+(i-first)*13;
             if(i==Selected)batch.Draw(pixel,new Rectangle(10,y,580,13),new Color(58,69,86));
-            Label(m.Number?.ToString("00")??"―",14,y,32,10);Label(ui[m.NameKey],53,y,175,11);Label(ui[m.RoleKey],237,y,132,10);Label(ui[m.OccupationKey],379,y,208,10);
+            Label(m.Number?.ToString("00")??"―",14,y,32,10);portraits.Draw(batch,FaceIdentity.Member(club,m),new(52,y,12,12));Label(ui[m.NameKey],70,y,158,11);Label(ui[m.RoleKey],237,y,132,10);Label(ui[m.OccupationKey],379,y,208,10);
         }
-        var selected=rows[Selected];Label(ui[selected.NameKey],610,380,333,16,Mint);
-        Label(ui[selected.OriginKey],610,406,333,12);Label(ui[selected.LanguageKey],610,428,333,12);
+        var selected=rows[Selected];portraits.Draw(batch,FaceIdentity.Member(club,selected),new(810,377,128,128));Label(ui[selected.NameKey],610,380,190,16,Mint);
+        Label(ui[selected.OriginKey],610,406,190,12);Label(ui[selected.LanguageKey],610,428,190,12);
         var interpreter=all.FirstOrDefault(m=>m.Id==selected.InterpreterId);
         var supported=all.Where(m=>m.InterpreterId==selected.Id).ToArray();
-        if(interpreter is not null){Label(ui["clubInterpreter"],610,452,333,11,Gold);Label(ui[interpreter.NameKey],610,474,333,13);}
-        else if(supported.Length>0){Label(ui["clubSupports"],610,452,333,11,Gold);Label(string.Join("・",supported.Select(m=>ui[m.NameKey])),610,474,333,12);}
-        else Label(ui[selected.MatchMember is not null?"clubMatchEligible":selected.Player?"clubFarmRegistered":"clubSupportStaff"],610,454,333,11,Gold);
+        if(interpreter is not null){Label(ui["clubInterpreter"],610,452,190,11,Gold);Label(ui[interpreter.NameKey],610,474,190,13);}
+        else if(supported.Length>0){Label(ui["clubSupports"],610,452,190,11,Gold);Label(string.Join("・",supported.Select(m=>ui[m.NameKey])),610,474,190,12);}
+        else Label(ui[selected.MatchMember is not null?"clubMatchEligible":selected.Player?"clubFarmRegistered":"clubSupportStaff"],610,454,190,11,Gold);
         Label(ui.Format("clubDataFooter",all.Count(m=>m.Player),all.Count(m=>!m.Player),Selected+1,rows.Count),14,506,925,10,Gold);
         Label(ui["clubDataHelp"],14,523,495,9);
     }

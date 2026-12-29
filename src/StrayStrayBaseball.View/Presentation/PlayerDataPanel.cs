@@ -63,7 +63,7 @@ public static class PitcherDataView
     }
 }
 public sealed record StarterRequest(int Club,int Position,int Member);
-public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,UiCatalog ui,ClubPresentation clubs)
+public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,UiCatalog ui,ClubPresentation clubs,FacePortraits portraits)
 {
     public int Source {get;set;}
     public bool Opponent {get=>Source==1;set=>Source=value?1:0;}
@@ -97,7 +97,8 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
         if(PageButton.Contains(point)){MovePage();return true;}
         if(TeamButton.Contains(point)){CycleSource();return true;}
         if(Page==4&&Source!=2&&PromoteButton.Contains(point)){RequestStarter();return true;}
-        if(point.X>=12&&point.X<948&&point.Y>=376&&point.Y<511){
+        if(point.X>=800&&point.Y>=356)return false;
+        if(point.X>=12&&point.X<800&&point.Y>=376&&point.Y<511){
             if(Source==2)Selected=Math.Clamp((point.Y-376)/25,0,Officials.All.Count-1);
             else if(Page==0)Selected=Math.Clamp((point.Y-376)/15,0,8);
             else if(Page==1)SelectedPitcher=Math.Clamp(pitcherOffset+(point.Y-376)/20,0,pitcherCount-1);
@@ -123,60 +124,65 @@ public sealed class PlayerDataPanel(Texture2D pixel,JapaneseTextRenderer text,Ui
         else if(page==2)DrawList(batch,match,club,play,age,true);
         else if(page==3)DrawDetail(batch,match,club,play,age);
         else DrawBench(batch,match,club,schedule);
+        var face=Source==2?FaceIdentity.Official(Selected%Officials.All.Count):FaceIdentity.Player(club,Math.Clamp(SelectedMember,0,PlayerDirectory.Count-1));
+        Cell(ui["faceSelected"],806,356,132,Gold,10);
+        batch.Draw(pixel,new Rectangle(804,374,page==4?106:132,page==4?106:132),new Color(82,80,100));
+        portraits.Draw(batch,face,new Rectangle(806,376,page==4?102:128,page==4?102:128));
         Cell(ui[string.IsNullOrEmpty(MessageKey)?Source==2?"officialHelp":"dataPageHelp":MessageKey],14,515,495,Gold,10);
     }
     private void DrawList(SpriteBatch batch,Match match,Club club,PlayEvent? play,float age,bool fielders=false){
-        var columns=new (string Key,int X,int Width)[]{("dataNumber",14,35),("dataName",54,138),("dataPosition",199,62),("dataOrder",265,42),("dataJob",313,161),("dataState",483,158),("dataPA",657,48),("dataHit",723,48),("dataRun",789,48),("dataSteal",855,72)};
+        var columns=new (string Key,int X,int Width)[]{("dataNumber",14,35),("dataName",76,122),("dataPosition",202,52),("dataOrder",258,38),("dataJob",300,136),("dataState",442,110),("dataPA",558,42),("dataHit",608,42),("dataRun",658,42),("dataSteal",708,70)};
         foreach(var col in columns)Cell(ui[col.Key],col.X,356,col.Width,Gold,11);
         Selected=Math.Clamp(Selected,fielders?1:0,8);
         for(var index=0;index<(fielders?8:9);index++){
             var slot=fielders?index+1:index;
             var y=376+index*15;var row=PlayerDataView.Row(match,club,slot,play,age);if(slot==Selected)SelectedMember=match.PlayerIndex(club.Id==match.Fixture.Home.Id,slot,play,age);
-            batch.Draw(pixel,new Rectangle(10,y,938,15),slot==Selected?new Color(58,69,86):slot%2==0?new Color(35,38,60):Ink);
+            batch.Draw(pixel,new Rectangle(10,y,774,15),slot==Selected?new Color(58,69,86):slot%2==0?new Color(35,38,60):Ink);
             string[] values=[row.Profile.Number.ToString("00"),ui[row.Profile.NameKey],ui[row.Profile.PositionKey],row.Profile.BattingOrder.ToString(),ui[row.Profile.OccupationKey],ui[row.StateKey],row.Stats.PlateAppearances.ToString(),row.Stats.Hits.ToString(),row.Stats.Runs.ToString(),row.Stats.Steals.ToString()];
+            portraits.Draw(batch,FaceIdentity.Profile(row.Profile),new(54,y,15,15));
             for(var i=0;i<values.Length;i++)Cell(values[i],columns[i].X,y,columns[i].Width,i==5?Mint:Paper);
         }
     }
     private void DrawPitchers(SpriteBatch batch,Match match,Club club,PlayEvent? play,float age){
         var rows=PitcherDataView.Rows(match,club,play,age);pitcherCount=rows.Count;SelectedPitcher=Math.Clamp(SelectedPitcher,0,pitcherCount-1);
-        foreach(var (key,x,width) in new[]{("dataNumber",14,38),("dataName",60,230),("dataState",310,230),("pitchAppearance",555,110),("dataJob",690,250)})Cell(ui[key],x,356,width,Gold,11);
+        foreach(var (key,x,width) in new[]{("dataNumber",14,38),("dataName",78,160),("dataState",248,170),("pitchAppearance",430,65),("dataJob",504,270)})Cell(ui[key],x,356,width,Gold,11);
         pitcherOffset=Math.Max(0,SelectedPitcher-5);
         for(var i=pitcherOffset;i<Math.Min(rows.Count,pitcherOffset+6);i++){var row=rows[i];var y=376+(i-pitcherOffset)*20;
-            batch.Draw(pixel,new Rectangle(10,y,938,19),i==SelectedPitcher?new Color(58,69,86):Ink);
-            if(i==SelectedPitcher)SelectedMember=row.Profile.Number-1;
-            Cell(row.Profile.Number.ToString("00"),14,y+2,38);Cell(ui[row.Profile.NameKey],60,y+2,230);Cell(ui[row.StateKey],310,y+2,230,Mint);
-            Cell(row.AppearanceOrder?.ToString()??"―",555,y+2,110);Cell(ui[row.Profile.OccupationKey],690,y+2,250);
+            batch.Draw(pixel,new Rectangle(10,y,774,19),i==SelectedPitcher?new Color(58,69,86):Ink);
+            if(i==SelectedPitcher)SelectedMember=FaceIdentity.Profile(row.Profile).Index;
+            Cell(row.Profile.Number.ToString("00"),14,y+2,38);portraits.Draw(batch,FaceIdentity.Profile(row.Profile),new(54,y,18,18));Cell(ui[row.Profile.NameKey],78,y+2,160);Cell(ui[row.StateKey],248,y+2,170,Mint);
+            Cell(row.AppearanceOrder?.ToString()??"―",430,y+2,65);Cell(ui[row.Profile.OccupationKey],504,y+2,270);
         }
-        if(!match.CompletePitchingHistory)Cell(ui["pitchLegacyNote"],14,503,925,Gold,10);
+        if(!match.CompletePitchingHistory)Cell(ui["pitchLegacyNote"],14,503,774,Gold,10);
     }
     private void DrawDetail(SpriteBatch batch,Match match,Club club,PlayEvent? play,float age){
         var member=Math.Clamp(SelectedMember,0,PlayerDirectory.Count-1);
         var row=PlayerDataView.MemberRow(match,club,member,play,age);var body=Clubs.Player(club,member);
-        Cell($"#{row.Profile.Number:00}  {ui[row.Profile.NameKey]}",16,359,455,Mint,18);
-        Cell(ui[match.PartialStatistics?"detailPartial":"detailCurrent"],490,359,448,Gold);
+        Cell($"#{row.Profile.Number:00}  {ui[row.Profile.NameKey]}",16,359,374,Mint,18);
+        Cell(ui[match.PartialStatistics?"detailPartial":"detailCurrent"],405,359,375,Gold);
         var fields=new (string Key,string Value)[]{("dataJob",ui[row.Profile.OccupationKey]),("dataPosition",ui[row.Profile.PositionKey]),("dataOrder",row.Profile.BattingOrder>0?row.Profile.BattingOrder.ToString():"―"),("dataState",ui[row.StateKey]),("detailPAHit",$"{row.Stats.PlateAppearances} / {row.Stats.Hits}"),("detailRunSteal",$"{row.Stats.Runs} / {row.Stats.Steals}"),("detailBodyHeight",body.Height.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),("detailBodyWidth",body.Width.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)),("detailBodyType",ui[body.Robot?"detailRobot":body.Female?"detailFemale":"detailHuman"]),("detailIdentifier",row.Profile.Id)};
-        for(var i=0;i<fields.Length;i++){var x=i%2==0?16:490;var y=392+i/2*18;Cell(ui[fields[i].Key],x,y,180,Gold);Cell(fields[i].Value,x+182,y,264);}
-        Cell(ui["detailModelNote"],16,490,925,null,11);
+        for(var i=0;i<fields.Length;i++){var x=i%2==0?16:405;var y=392+i/2*18;Cell(ui[fields[i].Key],x,y,140,Gold);Cell(fields[i].Value,x+142,y,235);}
+        Cell(ui["detailModelNote"],16,490,774,null,11);
     }
     private void DrawBench(SpriteBatch batch,Match match,Club club,SeriesSchedule? schedule){
         var home=club.Id==match.Fixture.Home.Id;bench=Enumerable.Range(0,PlayerDirectory.Count).Except(match.Lineup(home)).ToArray();
-        foreach(var (key,x,width) in new[]{("dataNumber",14,35),("dataName",54,230),("rosterRole",300,190),("dataJob",500,210),("detailPAHit",740,185)})Cell(ui[key],x,356,width,Gold,11);
+        foreach(var (key,x,width) in new[]{("dataNumber",14,35),("dataName",78,160),("rosterRole",246,150),("dataJob",403,170),("detailPAHit",600,175)})Cell(ui[key],x,356,width,Gold,11);
         for(var i=0;i<bench.Length;i++){
             var y=376+i*15;var id=bench[i];var person=PlayerDirectory.Get(club,id);var stats=match.IndividualStatistics(home,id);if(i==SelectedReserve)SelectedMember=id;
-            batch.Draw(pixel,new Rectangle(10,y,938,15),i==SelectedReserve?new Color(58,69,86):Ink);
-            Cell(person.Number.ToString("00"),14,y,35);Cell(ui[person.NameKey],54,y,230);Cell(ui[PlayerDirectory.RoleKey(id)],300,y,190);Cell(ui[person.OccupationKey],500,y,210);
-            Cell($"{stats.PlateAppearances} / {stats.Hits}",740,y,185);
+            batch.Draw(pixel,new Rectangle(10,y,774,15),i==SelectedReserve?new Color(58,69,86):Ink);
+            Cell(person.Number.ToString("00"),14,y,35);portraits.Draw(batch,FaceIdentity.Player(club,id),new(54,y,15,15));Cell(ui[person.NameKey],78,y,160);Cell(ui[PlayerDirectory.RoleKey(id)],246,y,150);Cell(ui[person.OccupationKey],403,y,170);
+            Cell($"{stats.PlateAppearances} / {stats.Hits}",600,y,175);
         }
         batch.Draw(pixel,PromoteButton,new Color(47,61,78));Cell(Source==0&&club.Id==0?ui.Format("reservePromote",ui[PlayerDirectory.PositionAt(Selected)],Selected+1):ui["reserveReadOnly"],24,489,570,Mint,12);
         if(schedule is not null){var id=schedule.StartingLineup(club.Id)[Selected];Cell(ui.Format("reservePlanned",ui[PlayerDirectory.Get(club,id).NameKey]),620,489,320,Gold,11);}
     }
     private void DrawOfficials(SpriteBatch batch,int page){
-        if(page==0){Cell(ui["dataName"],24,356,230,Gold,11);Cell(ui["rosterRole"],280,356,240,Gold,11);Cell(ui["rosterAffiliation"],550,356,380,Gold,11);
+        if(page==0){Cell(ui["dataName"],64,356,190,Gold,11);Cell(ui["rosterRole"],280,356,240,Gold,11);Cell(ui["rosterAffiliation"],550,356,234,Gold,11);
             for(var i=0;i<Officials.All.Count;i++){var person=Officials.All[i];var y=376+i*25;
-                batch.Draw(pixel,new Rectangle(10,y,938,24),i==Selected%Officials.All.Count?new Color(58,69,86):Ink);
-                Cell(ui[person.NameKey],24,y+3,230);Cell(ui[person.RoleKey],280,y+3,240);Cell(ui["officialAffiliation"],550,y+3,380);
+                batch.Draw(pixel,new Rectangle(10,y,774,24),i==Selected%Officials.All.Count?new Color(58,69,86):Ink);
+                portraits.Draw(batch,FaceIdentity.Official(i),new(24,y+1,22,22));Cell(ui[person.NameKey],64,y+3,190);Cell(ui[person.RoleKey],280,y+3,240);Cell(ui["officialAffiliation"],550,y+3,234);
             }
         }else{var person=Officials.All[Selected%Officials.All.Count];Cell(ui[person.NameKey],16,359,900,Mint,19);Cell(ui[person.RoleKey],16,400,900,Gold,16);Cell(person.Id,16,435,900);}
-        Cell(ui["officialFuture"],16,490,925,Gold,11);
+        Cell(ui["officialFuture"],16,490,774,Gold,11);
     }
 }

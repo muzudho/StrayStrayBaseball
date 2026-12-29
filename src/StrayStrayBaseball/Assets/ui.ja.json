@@ -208,7 +208,7 @@
   "rowPitchChange": "投手交代中",
   "rowWaiting": "待機中",
   "timerPitchChange": "監督のマウンド訪問・投手交代",
-  "storyPitchChange": "監督がマウンドへ。次の投手に、つなぎましょう！",
+  "storyPitchChange": "交代を告げにマウンドへ。次の投手に、つなぎましょう！",
   "player0_9": "月橋ナギ",
   "player0_10": "夜市スミレ",
   "player1_9": "継路ハヤテ",
@@ -218,7 +218,7 @@
   "player3_9": "便里マコト",
   "player3_10": "波止ユキ",
   "staffView": "監督・審判・コーチ・スコアラー",
-  "reliefVisit": "監督がマウンドへ",
+  "reliefVisit": "交代を告げにマウンドへ",
   "reliefSummon": "リリーフ投手を呼びます",
   "reliefArrive": "新しい投手がマウンドへ",
   "reliefReturn": "降板投手と監督がベンチへ",
@@ -535,5 +535,11 @@
   "parkMaterials": "内野：{0}／外野：{1}",
   "parkSparse": "観客はまばら",
   "parkLocal": "地域の小さな観客席",
-  "storyFoul": "ファールグラウンドまで追って捕球！　広い球場が投手を助けましたわね。"
+  "storyFoul": "ファールグラウンドまで追って捕球！　広い球場が投手を助けましたわね。",
+  "facePitcher": "投手",
+  "faceBatter": "打者",
+  "faceHolder": "ボール保持",
+  "faceOutgoing": "交代する選手",
+  "faceIncoming": "入る選手",
+  "faceSelected": "選択中の人物"
 }

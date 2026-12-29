@@ -111,8 +111,18 @@ internal static class PlayMotion
             if(age>=14)next=next with{Position=Vector3.Lerp(staging,Fielders[0],Math.Clamp((age-14)/2,0,1)),Facing=0,Pose=new(Gait:age*10,Speed:age<16?1:0,Throw:Math.Clamp((age-20)/4,0,1))};
             actors[incoming]=next with{PlayerIndex=change.Incoming};frame=frame with{Ball=new(0,-3,0),Swing=0};
         }
+        if(change is null&&play is not null&&age>=ActionSeconds(play)&&!IsExchange(play,age)&&play.Kind is not (PlayKind.Strikeout or PlayKind.HomeRun)){
+            var slot=BallFaces.HolderSlot(play,age);
+            if(slot is {} held){
+                var club=play.BattingHome?match.Fixture.Away:match.Fixture.Home;
+                var holder=actors.First(a=>a.Club.Id==club.Id&&a.Slot==held);
+                frame=frame with{Ball=holder.Position+Vector3.Up*(play.Kind is PlayKind.Steal or PlayKind.CaughtStealing?1.1f:1.2f)};
+            }
+        }
         return frame with{Actors=actors,Staff=StaffMotion.Sample(match,play,age)};
     }
+    internal static float PickupSeconds(PlayEvent play)=>play.FoulCatch is not null?FoulCatchRules.CatchSeconds:
+        play.GroundBall?.PickupSeconds??(play.Kind==PlayKind.GroundOut?1.65f:play.Kind==PlayKind.Double?3.1f:play.Kind==PlayKind.FlyOut?3.0f:2.45f);
     private static MotionFrame SampleCore(Match match,PlayEvent? play,float age)
     {
         var fixture=match.Fixture;
@@ -133,7 +143,7 @@ internal static class PlayMotion
         var changing=play is {HalfEnded:true} && age>=action;
         List<ActorFrame> actors=[];
         var fielder=play is null?-1:Fielder(play);
-        var pickup=play?.FoulCatch is not null?FoulCatchRules.CatchSeconds:play?.GroundBall?.PickupSeconds??(play?.Kind==PlayKind.GroundOut?1.65f:play?.Kind==PlayKind.Double?3.1f:play?.Kind==PlayKind.FlyOut?3.0f:2.45f);
+        var pickup=play is null?2.45f:PickupSeconds(play);
         var fieldPlay=play is not null && play.Kind is PlayKind.GroundOut or PlayKind.FlyOut or PlayKind.Single or PlayKind.Double;
         var target=play is null?Vector3.Zero:FieldTarget(play);
         var stealing=play?.Kind is PlayKind.Steal or PlayKind.CaughtStealing;
