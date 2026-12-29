@@ -37,6 +37,7 @@ if (args.Contains("--trajectory-test"))
     Console.WriteLine("Trajectory PASS: 1121 timeline samples; camera framing, fence clearance and spectator-seat landing.");
     return;
 }
+if (args.Contains("--on-deck-test")) { OnDeckChecks.Run(); return; }
 if (args.Contains("--timing-test")) { TimingChecks.Run(); return; }
 if (args.Contains("--portrait-test")) { PortraitChecks.Run(); return; }
 if (args.Contains("--rain-test")) { RainChecks.Run(); return; }

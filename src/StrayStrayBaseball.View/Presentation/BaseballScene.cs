@@ -21,6 +21,7 @@ public sealed class BaseballScene : IDisposable
     private Fixture fixture = SeriesSchedule.At(0);
     internal int PortraitMember {get;set;}=-1;
     internal int StaffInspectionView {get;set;}
+    internal int OnDeckInspectionSide {get;set;}
     public bool SupporterCamera {get;set;}
     public bool UniformCamera { get; set; }
     public bool DugoutCamera { get; set; }
@@ -156,6 +157,7 @@ public sealed class BaseballScene : IDisposable
             5=>(new(34,4,-12),new(25,1,-20),38),
             _=>(new(-34,4,-12),new(-25,1,-20),38)
         };
+        if(OnDeckInspectionSide!=0){var target=PlayMotion.OnDeckCircle(OnDeckInspectionSide>0)+Vector3.Up;camera=(target+new Vector3(-OnDeckInspectionSide*5,5,-9),target,42);}
         if(PortraitMember>=0){var actor=frame.Actors.First(a=>a.Club.Id==0&&a.PlayerIndex==PortraitMember);var target=actor.Position+Vector3.Up;camera=(target+new Vector3(3,1.4f,5),target,36);}
         if(SupporterCamera)camera=stadiumClub==0?(new(-55,17,-57),new(-73,10,-90),42):(new(43,20,-65),new(66,6,-101),42);
         if(rainSeconds is {} rainAge){showSupporters=false;var target=rainAge<8?new Vector3(0,1,0):new Vector3(0,0,-18.4f);camera=rainAge<8?(new(7,4,12),target,48):(rainAge<23?new(22,19,15):new(36,32,40),new(0,0,-17),52);}
@@ -205,6 +207,10 @@ public sealed class BaseballScene : IDisposable
             players.Draw(actor.Club,actor.Home,actor.PlayerIndex+1,Clubs.Player(actor.Club,actor.PlayerIndex),
                 actor.Position,actor.Facing,effect.View,effect.Projection,actor.Glove,actor.Pose);
         foreach(var person in frame.Staff??[])staff.Draw(person,effect.View,effect.Projection);
+        foreach(var actor in frame.Actors.Where(a=>a.Pose.OnDeck)){
+            var height=Clubs.Player(actor.Club,actor.PlayerIndex).Height;
+            Render(bat,Matrix.CreateRotationZ(-.18f+actor.Pose.Swing)*Matrix.CreateTranslation(.45f,1.1f,0)*Matrix.CreateScale(height)*Matrix.CreateRotationY(actor.Facing)*Matrix.CreateTranslation(actor.Position));
+        }
         if(showBat)
             Render(bat, Matrix.CreateRotationZ(MathHelper.Lerp(-.25f, 1.7f, swing)) *
                 Matrix.CreateRotationY(MathHelper.Lerp(-.8f, 1.2f, swing) + frame.BatFacing) *
@@ -256,6 +262,7 @@ public sealed class BaseballScene : IDisposable
             Vector3 a=new(side*24.2f,.065f,-16),b=new(side*27.2f,.065f,-16),c=new(side*27.2f,.065f,-22.5f),d=new(side*24.2f,.065f,-22.5f);
             mesh.Line(a,b,.10f,chalk);mesh.Line(b,c,.10f,chalk);mesh.Line(c,d,.10f,chalk);mesh.Line(d,a,.10f,chalk);
         }
+        foreach(var homeSide in new[]{false,true})mesh.Ring(PlayMotion.OnDeckCircle(homeSide)+Vector3.Up*.065f,1.25f,.055f,chalk,40);
         foreach (var location in new[] { first, second, third }) mesh.Box(location + Vector3.Up * .07f, new(.62f, .13f, .62f), chalk);
         mesh.Triangle(new(-.35f, .08f, -.2f), new(.35f, .08f, -.2f), new(.35f, .08f, .15f), chalk);
         mesh.Triangle(new(-.35f, .08f, -.2f), new(.35f, .08f, .15f), new(-.35f, .08f, .15f), chalk);

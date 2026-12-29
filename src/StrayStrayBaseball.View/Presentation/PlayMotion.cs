@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace StrayStrayBaseball.Presentation;
 
 internal readonly record struct PlayerPose(float Gait=0,float Speed=0,float Throw=0,float Swing=0,
-    float Catch=0,float Sit=0,bool Batting=false);
+    float Catch=0,float Sit=0,bool Batting=false,bool OnDeck=false);
 internal sealed record ActorFrame(Club Club,bool Home,int Slot,Vector3 Position,float Facing,PlayerPose Pose,bool Glove,int PlayerIndex=-1);
 internal sealed record MotionFrame(IReadOnlyList<ActorFrame> Actors,Vector3 Ball,Vector3 BatPosition,float BatFacing,float Swing,IReadOnlyList<StaffActor>? Staff=null);
 
@@ -11,6 +11,15 @@ internal static class PlayMotion
 {
     public const float PitchSeconds=PlayTiming.PitchSeconds, ExchangeSeconds=PlayTiming.ExchangeSeconds;
     public static readonly Vector3 BatterBox=new(-1.1f,0,.1f);
+    public static Vector3 OnDeckCircle(bool home)=>new(home?13:-13,0,6);
+    public static int? OnDeckSlot(Match match,PlayEvent? play,float age){
+        if(match.Fixture.Rainout||match.Rain is not null||match.Finished&&play is null||IsExchange(play,age))return null;
+        var batter=play?.BatterSlot??match.BatterSlot;
+        var advanced=play is not null&&play.Change is null&&play.Kind is not (PlayKind.Steal or PlayKind.CaughtStealing)&&age>ActionSeconds(play);
+        return (batter+(advanced?2:1))%9;
+    }
+    private static PlayerPose WaitingPose(float age)=>new(Swing:.05f+.03f*MathF.Sin(age*2),Batting:true,OnDeck:true);
+    private static IReadOnlyList<Vector3> CircleToPlate(bool home)=>[OnDeckCircle(home),new(home?4:-4,0,3),BatterBox];
     public static readonly Vector3[] Bases=[new(0,0,0),new(19.4f,0,-19.4f),new(0,0,-38.8f),new(-19.4f,0,-19.4f),new(0,0,0)];
     public static readonly Vector3[] Fielders=[new(0,0,-18.4f),new(18,0,-23),new(-18,0,-23),new(10,0,-34),
         new(-10,0,-34),new(34,0,-70),new(0,0,-85),new(-34,0,-70),new(0,0,1.8f)];
@@ -202,11 +211,14 @@ internal static class PlayMotion
             if(changing)
             {
                 var placed=Array.IndexOf(match.BaseRunners,slot);
-                if(!play!.GameEnded&&(slot==match.BatterSlot||placed>=0))
+                if(!play!.GameEnded&&(slot==match.BatterSlot||slot==(match.BatterSlot+1)%9||placed>=0))
                 {
                     var path=ReturnPath(position,home,match.PlayerIndex(home,slot)).ToList();
-                    path.AddRange(ExitPath(home,match.PlayerIndex(home,slot),placed>=0?Bases[placed+1]:BatterBox).Skip(1));
-                    actors.Add(Travel(defense,home,slot,path,tail,age,false,sitAtEnd:0));
+                    var destination=placed>=0?Bases[placed+1]:slot==match.BatterSlot?BatterBox:OnDeckCircle(home);
+                    path.AddRange(ExitPath(home,match.PlayerIndex(home,slot),destination).Skip(1));
+                    var arrival=Travel(defense,home,slot,path,tail,age,false,sitAtEnd:0);
+                    if(slot==(match.BatterSlot+1)%9&&placed<0&&tail>=1)arrival=arrival with{Facing=Facing(Fielders[0]-arrival.Position),Pose=WaitingPose(age)};
+                    actors.Add(arrival);
                 }
                 else actors.Add(Travel(defense,home,slot,ReturnPath(position,home,match.PlayerIndex(home,slot)),tail,age,false,sitAtEnd:1));
             }
@@ -218,10 +230,12 @@ internal static class PlayMotion
         {
             var home=offense.Id==fixture.Home.Id;
             var baseIndex=Array.IndexOf(before,slot);
-            var onField=baseIndex>=0||slot==batter;
-            var start=baseIndex>=0?Bases[baseIndex+1]:BatterBox;
+            var nextBatter=(batter+1)%9;
+            var waiting=slot==nextBatter&&baseIndex<0;
+            var onField=baseIndex>=0||slot==batter||waiting;
+            var start=baseIndex>=0?Bases[baseIndex+1]:waiting?OnDeckCircle(home):BatterBox;
             var movement=play?.Movements.FirstOrDefault(m=>m.Slot==slot);
-            ActorFrame actor=onField?new(offense,home,slot,start,0,new(Batting:slot==batter),false):Bench(offense,home,slot);
+            ActorFrame actor=onField?new(offense,home,slot,start,waiting?Facing(Fielders[0]-start):0,waiting?WaitingPose(age):new(Batting:slot==batter),false):Bench(offense,home,slot);
             if(movement is not null)
             {
                 var progress=Math.Clamp((age-.18f)/Math.Max(.1f,action-.6f),0,1);
@@ -246,10 +260,13 @@ internal static class PlayMotion
             }
             else if(tail>0 && play is not null)
             {
-                var nextBatter=(batter+1)%9;
                 var plateAppearance=play.Kind is not (PlayKind.Steal or PlayKind.CaughtStealing);
                 if(slot==nextBatter && plateAppearance)
-                    actor=Travel(offense,home,slot,ExitPath(home,match.PlayerIndex(home,slot),BatterBox),tail,age,false,sitAtStart:1);
+                    actor=Travel(offense,home,slot,CircleToPlate(home),tail,age,false);
+                else if(slot==(batter+2)%9&&plateAppearance&&baseIndex<0){
+                    actor=Travel(offense,home,slot,ExitPath(home,match.PlayerIndex(home,slot),OnDeckCircle(home)),tail,age,false,sitAtStart:1);
+                    if(tail>=1)actor=actor with{Facing=Facing(Fielders[0]-actor.Position),Pose=WaitingPose(age)};
+                }
                 else if(movement is {Out:true} or {To:4})
                     actor=Travel(offense,home,slot,ReturnPath(RunnerPosition(movement,1),home,match.PlayerIndex(home,slot)),tail,age,false,sitAtEnd:1);
             }

@@ -46,6 +46,7 @@ public static class PlayerDataView
             if(tail && play.Kind is not (PlayKind.Steal or PlayKind.CaughtStealing) && slot==match.BatterSlot)
                 state="rowToPlate";
         }
+        if(club.Id==offense.Id&&slot==PlayMotion.OnDeckSlot(match,play,age))state="rowOnDeck";
         return new(profile,state,match.VisibleStatistics(home,slot,play,age));
     }
 }
