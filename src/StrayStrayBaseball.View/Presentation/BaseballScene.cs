@@ -99,8 +99,14 @@ public sealed class BaseballScene : IDisposable
 
     public int VenueView { get; private set; }
     private static readonly string[] VenueViewKeys = ["viewWide", "viewGarage", "viewBus", "viewMagic", "viewTown"];
+    // Reuse completed catalog keys instead of allocating suffix arrays and strings each frame.
+    private static readonly string[][] ClubVenueViewKeys = [
+        ["railViewGarage", "railViewBus", "railViewMagic", "railViewTown"],
+        ["gardenViewGarage", "gardenViewBus", "gardenViewMagic", "gardenViewTown"],
+        ["deliveryViewGarage", "deliveryViewBus", "deliveryViewMagic", "deliveryViewTown"]
+    ];
     public string VenueViewKey => VenueView == 0 || fixture.Home.Id == 0 ? VenueViewKeys[VenueView]
-        : (fixture.Home.Id == 1 ? "rail" : fixture.Home.Id == 2 ? "garden" : "delivery") + new[] { "", "ViewGarage", "ViewBus", "ViewMagic", "ViewTown" }[VenueView];
+        : ClubVenueViewKeys[fixture.Home.Id == 1 ? 0 : fixture.Home.Id == 2 ? 1 : 2][VenueView - 1];
     public void SetVenueView(int view) => VenueView = Math.Clamp(view, 0, 4);
     public void CycleVenueView() => VenueView = (VenueView + 1) % 5;
 
