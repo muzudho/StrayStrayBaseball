@@ -121,7 +121,8 @@ public sealed class StoryPanel : IDisposable
         batch.Draw(pixel, new Rectangle(box.X + radius, box.Y, box.Width - radius * 2, box.Height), color);
         batch.Draw(pixel, new Rectangle(box.X, box.Y + radius, box.Width, box.Height - radius * 2), color);
         var source = new Rectangle(0, 0, 36, 36);
-        foreach (var p in new[] { new Point(box.X, box.Y), new(box.Right - radius * 2, box.Y), new(box.X, box.Bottom - radius * 2), new(box.Right - radius * 2, box.Bottom - radius * 2) })
+        ReadOnlySpan<Point> corners = stackalloc Point[] { new(box.X, box.Y), new(box.Right - radius * 2, box.Y), new(box.X, box.Bottom - radius * 2), new(box.Right - radius * 2, box.Bottom - radius * 2) };
+        foreach (var p in corners)
             batch.Draw(circle, new Rectangle(p.X, p.Y, radius * 2, radius * 2), source, color);
     }
     private static Texture2D Portrait(GraphicsDevice graphics, string path)
