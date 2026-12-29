@@ -6,7 +6,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../StrayStrayBaseball/Assets/Brand/ssb.ico</ApplicationIcon>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../Shared/ChannelProtocol/*.cs" LinkBase="ChannelProtocol"/></ItemGroup>
+  <ItemGroup><Compile Include="../StrayStrayBaseball.Shared/ChannelProtocol/*.cs" LinkBase="ChannelProtocol"/></ItemGroup>
   <ItemGroup><None Include="../StrayStrayBaseball/Assets/Brand/ssb.ico" Link="app.ico" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always"/></ItemGroup>
   <ItemGroup><None Update="Setup.cmd" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always"/></ItemGroup>
   <ItemGroup><None Update="README.md" CopyToPublishDirectory="PreserveNewest"/></ItemGroup>

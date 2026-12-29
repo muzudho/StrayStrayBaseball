@@ -84,7 +84,7 @@ internal static class Dugouts
             // Staff sit on the inner bench; the central stair aisle remains open.
             mesh.Box(new(sign*24.1f,FloorY+.4f,-7),new(.9f,.16f,13.8f),new(206,167,115));
             foreach(var z in new[]{-12f,-2f})mesh.Box(new(sign*24.1f,FloorY+.18f,z),new(.35f,.36f,.4f),primary);
-            mesh.Box(new(sign*23.2f,FloorY+.72f,-8.3f),new(1.1f,.10f,1.2f),new(234,219,184));
+            mesh.Box(new(sign*23.2f,FloorY+.38f,-8.3f),new(1.1f,.10f,1.2f),new(234,219,184));
             // Small equipment shelf and drink crate, without obstructing the stairs.
             mesh.Box(new(sign*23.3f,FloorY+.35f,-15.6f),new(1.5f,.7f,1.5f),host.Accent);
             mesh.Box(new(sign*23.3f,FloorY+.78f,-15.6f),new(1.2f,.15f,1.2f),new(239,222,181));

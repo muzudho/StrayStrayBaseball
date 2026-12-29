@@ -12,13 +12,13 @@
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
-    <Compile Include="../Shared/ChannelProtocol/*.cs" LinkBase="ChannelProtocol" />
+    <ProjectReference Include="../StrayStrayBaseball.Core/StrayStrayBaseball.Core.csproj" />
     <None Update="channel-protocol.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <Content Include="Assets/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="CheckJapaneseFont" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Condition="!Exists('$(MSBuildProjectDirectory)/Assets/ui.ja.json')" Text="SSBFONT001: Japanese UI catalog is missing." />
-    <Error Condition="!Exists('$(MSBuildProjectDirectory)/Text/WindowsFontRasterizer.cs')" Text="SSBFONT001: Dynamic Japanese font implementation is missing." />
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/../StrayStrayBaseball.View/Text/WindowsFontRasterizer.cs')" Text="SSBFONT001: Dynamic Japanese font implementation is missing." />
     <PropertyGroup>
       <FontCheckDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</FontCheckDotnet>
       <FontCheckDotnet Condition="'$(FontCheckDotnet)' == ''">dotnet</FontCheckDotnet>

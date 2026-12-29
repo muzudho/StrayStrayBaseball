@@ -52,6 +52,16 @@ internal sealed class WorldMesh
             Triangle(p + up, q + up, bottom + up, color);
         }
     }
+    public void Ellipsoid(Vector3 center,Vector3 radii,Color color,int rings=8,int sides=12)
+    {
+        Vector3 Point(int y,int x){var latitude=-MathF.PI/2+MathF.PI*y/rings;var longitude=MathF.Tau*x/sides;
+            return center+new Vector3(MathF.Cos(latitude)*MathF.Cos(longitude)*radii.X,MathF.Sin(latitude)*radii.Y,MathF.Cos(latitude)*MathF.Sin(longitude)*radii.Z);}
+        for(var y=0;y<rings;y++)for(var x=0;x<sides;x++){
+            var shade=Shade(color,.76f+.24f*(y+.5f)/rings);
+            if(y>0)Triangle(Point(y,x),Point(y+1,x),Point(y,x+1),shade);
+            if(y<rings-1)Triangle(Point(y,x+1),Point(y+1,x),Point(y+1,x+1),shade);
+        }
+    }
     public void Ring(Vector3 center, float radius, float thickness, Color color, int segments = 32, float bandHeight = 0)
     {
         for (var i = 0; i < segments; i++)

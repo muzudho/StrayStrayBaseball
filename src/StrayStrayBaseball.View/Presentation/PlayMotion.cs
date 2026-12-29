@@ -9,17 +9,13 @@ internal sealed record MotionFrame(IReadOnlyList<ActorFrame> Actors,Vector3 Ball
 
 internal static class PlayMotion
 {
-    public const float PitchSeconds=1.25f, ExchangeSeconds=9;
+    public const float PitchSeconds=PlayTiming.PitchSeconds, ExchangeSeconds=PlayTiming.ExchangeSeconds;
     public static readonly Vector3 BatterBox=new(-1.1f,0,.1f);
     public static readonly Vector3[] Bases=[new(0,0,0),new(19.4f,0,-19.4f),new(0,0,-38.8f),new(-19.4f,0,-19.4f),new(0,0,0)];
     public static readonly Vector3[] Fielders=[new(0,0,-18.4f),new(18,0,-23),new(-18,0,-23),new(10,0,-34),
         new(-10,0,-34),new(34,0,-70),new(0,0,-85),new(-34,0,-70),new(0,0,1.8f)];
-    public static float ActionSeconds(PlayEvent p)=>p.Kind switch
-    {
-        PlayKind.PitchingChange=>24,PlayKind.Single=>5.2f,PlayKind.Double=>7,PlayKind.HomeRun=>10,
-        PlayKind.FlyOut=>5.8f,PlayKind.Strikeout=>2.0f,_=>4.8f
-    };
-    public static float Duration(PlayEvent p)=>p.Change is not null?24:ActionSeconds(p)+(p.HalfEnded?ExchangeSeconds:p.Kind==PlayKind.Steal?1.2f:4);
+    public static float ActionSeconds(PlayEvent p)=>PlayTiming.ActionSeconds(p);
+    public static float Duration(PlayEvent p)=>PlayTiming.Duration(p);
     public static bool IsExchange(PlayEvent? p,float age)=>p is {HalfEnded:true} && age>=ActionSeconds(p);
     public static int Fielder(PlayEvent p)=>p.Kind==PlayKind.GroundOut?(p.Number%2==0?3:4)
         :p.Kind==PlayKind.FlyOut?5+p.Number%3:p.Number%2==0?5:7;

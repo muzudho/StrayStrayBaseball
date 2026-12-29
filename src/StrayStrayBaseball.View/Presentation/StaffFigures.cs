@@ -6,11 +6,15 @@ internal sealed class StaffFigures : IDisposable
 {
     private readonly GraphicsDevice device;
     private readonly BasicEffect effect;
-    private readonly VertexBuffer cube;
+    private readonly VertexBuffer cube,sphere,cylinder;
     public StaffFigures(GraphicsDevice device){
         this.device=device;effect=new(device){VertexColorEnabled=true,LightingEnabled=false};
         var m=new WorldMesh();m.Box(Vector3.Zero,Vector3.One,Color.White);
         cube=new(device,typeof(VertexPositionColor),m.Vertices.Count,BufferUsage.WriteOnly);cube.SetData(m.Vertices.ToArray());
+        var round=new WorldMesh();round.Ellipsoid(Vector3.Zero,new Vector3(.5f),Color.White);
+        sphere=new(device,typeof(VertexPositionColor),round.Vertices.Count,BufferUsage.WriteOnly);sphere.SetData(round.Vertices.ToArray());
+        var tube=new WorldMesh();tube.Cylinder(new(0,-.5f,0),.5f,1,Color.White);
+        cylinder=new(device,typeof(VertexPositionColor),tube.Vertices.Count,BufferUsage.WriteOnly);cylinder.SetData(tube.Vertices.ToArray());
     }
     public void Draw(StaffActor actor,Matrix view,Matrix projection){
         effect.View=view;effect.Projection=projection;
@@ -24,30 +28,32 @@ internal sealed class StaffFigures : IDisposable
         var skin=new Color(229,179,143);var dark=new Color(35,31,47);
         var world=Matrix.CreateScale(scorer ? .96f : 1.04f)*Matrix.CreateRotationY(actor.Facing)*Matrix.CreateTranslation(actor.Position);
         var torso=Matrix.CreateTranslation(0,-actor.Sit*.50f,0)*world;
-        void Box(Vector3 center,Vector3 size,Color color,Matrix parent){
+        void Box(Vector3 center,Vector3 size,Color color,Matrix parent,int shape=0){
+            var buffer=shape==1?sphere:shape==2?cylinder:cube;device.SetVertexBuffer(buffer);
             effect.World=Matrix.CreateScale(size)*Matrix.CreateTranslation(center)*parent;effect.DiffuseColor=color.ToVector3();
-            foreach(var pass in effect.CurrentTechnique.Passes){pass.Apply();device.DrawPrimitives(PrimitiveType.TriangleList,0,cube.VertexCount/3);}
+            foreach(var pass in effect.CurrentTechnique.Passes){pass.Apply();device.DrawPrimitives(PrimitiveType.TriangleList,0,buffer.VertexCount/3);}
         }
-        Box(new(0,1.22f,0),new(.67f,.62f,.43f),shirt,torso);
+        Box(new(0,1.22f,0),new(.67f,.62f,.43f),shirt,torso,scorer?1:0);
+        if(scorer)Box(new(0,.96f,0),new(.62f,.37f,.43f),pants,torso,1);
         Box(new(0,.90f,0),new(.64f,.10f,.43f),dark,torso);
         Box(new(0,1.53f,0),new(.25f,.035f,.31f),trim,torso);
         Box(new(0,1.62f,0),new(.2f,.13f,.23f),skin,torso);
-        Box(new(0,1.81f,0),new(.38f,.34f,.35f),skin,torso);
+        Box(new(0,1.81f,0),new(.40f,.38f,.37f),skin,torso,scorer?1:0);
         Box(new(0,1.99f,0),new(.44f,.15f,.41f),cap,torso);
         Box(new(0,1.93f,.26f),new(.46f,.04f,.27f),cap,torso);
         foreach(var x in new[]{-.08f,.08f})Box(new(x,1.83f,.18f),new(.035f,.035f,.015f),dark,torso);
         foreach(var sign in new[]{-1,1}){
             var stride=MathF.Sin(actor.Gait+ (sign<0?MathF.PI:0))*actor.Speed*.65f;
             var thigh=Matrix.CreateRotationX(stride-actor.Sit*MathF.PI/2)*Matrix.CreateTranslation(sign*.17f,.84f,0)*torso;
-            Box(new(0,-.18f,0),new(.24f,.36f,.32f),pants,thigh);
+            Box(new(0,-.18f,0),new(.26f,.36f,.26f),pants,thigh,scorer?2:0);
             var calf=Matrix.CreateRotationX(Math.Max(0,-stride)*.8f+actor.Sit*MathF.PI/2)*Matrix.CreateTranslation(0,-.36f,0)*thigh;
-            Box(new(0,-.14f,0),new(.22f,.28f,.30f),pants,calf);
-            Box(new(0,-.36f,.07f),new(.26f,.19f,.48f),dark,calf);
+            Box(new(0,-.14f,0),new(.24f,.28f,.24f),pants,calf,scorer?2:0);
+            Box(new(0,-.36f,.07f),new(.26f,.19f,.48f),dark,calf,scorer?1:0);
             var lift=scorer?-.8f:sign>0?-actor.Signal*2.5f:-stride*.6f;
             var arm=Matrix.CreateRotationX(lift)*Matrix.CreateTranslation(sign*.43f,1.51f,0)*torso;
-            Box(new(0,-.14f,0),new(.22f,.28f,.38f),shirt,arm);
-            Box(new(0,-.28f,0),new(.23f,.04f,.40f),trim,arm);
-            Box(new(0,-.44f,.02f),new(.17f,.28f,.24f),skin,arm);
+            Box(new(0,-.14f,0),new(.26f,.28f,.26f),shirt,arm,scorer?2:0);
+            Box(new(0,-.28f,0),new(.27f,.04f,.27f),trim,arm,scorer?2:0);
+            Box(new(0,-.44f,.02f),new(.18f,.28f,.18f),skin,arm,scorer?2:0);
         }
         if(scorer){
             // Ponytail, open scorebook with a visible grid, and pencil.
@@ -68,5 +74,5 @@ internal sealed class StaffFigures : IDisposable
             foreach(var y in new[]{1.69f,1.79f,1.9f})Box(new(0,y,.26f),new(.46f,.025f,.035f),trim,torso);
         }
     }
-    public void Dispose(){cube.Dispose();effect.Dispose();}
+    public void Dispose(){cube.Dispose();sphere.Dispose();cylinder.Dispose();effect.Dispose();}
 }

@@ -63,6 +63,12 @@ public static class ClubChecks
             if(club.Home.Jersey==club.Away.Jersey)throw new InvalidOperationException("Home/away kits are indistinguishable.");
             Console.WriteLine($"Club {club.Id}: {world.Vertices.Count/3} venue triangles; home/away and mixed roster checked.");
         }
+        foreach(var club in Clubs.All)foreach(var home in new[]{false,true}){
+            var rounded=UniformPlayer.Build(club,home,false,female:true);
+            var angular=UniformPlayer.Build(club,home,false);
+            if(rounded.Vertices.Count<=angular.Vertices.Count||rounded.Vertices.Count/3>6000||rounded.Vertices.Any(v=>!float.IsFinite(v.Position.LengthSquared())||v.Color.A!=255))
+                throw new InvalidOperationException("Rounded female geometry is invalid or over budget.");
+        }
         if(venueHashes.Count!=4)throw new InvalidOperationException("Venue geometry did not differ.");
         Console.WriteLine("Clubs PASS: 54 completed fixtures, 3-game series, six home/away pairings, four distinct grounds, 16 uniform/body meshes and mixed occupations.");
     }

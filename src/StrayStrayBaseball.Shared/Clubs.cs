@@ -5,7 +5,7 @@ namespace StrayStrayBaseball;
 public sealed record UniformColors(Color Jersey, Color Sleeve, Color Pants, Color Trim, Color Cap, Color Ink);
 public sealed record Club(int Id, string NameKey, string ShortKey, string GroundKey, string Wordmark,
     Color Primary, Color Accent, UniformColors Home, UniformColors Away, string LogoFile, Rectangle LogoSource);
-public sealed record ClubPlayer(string OccupationKey, float Height, float Width, bool Robot = false);
+public sealed record ClubPlayer(string OccupationKey, float Height, float Width, bool Robot = false,bool Female=false);
 
 public static class Clubs
 {
@@ -34,43 +34,18 @@ public static class Clubs
     public static ClubPlayer Player(Club club, int slot)
     {
         var person=People[(Math.Abs(slot % 9)+club.Id*2)%People.Length];
-        if(club.Id==2 && person.OccupationKey=="personRobot")return person with{OccupationKey="personMealRobot"};
-        if(club.Id==3 && person.OccupationKey=="personOffice")return person with{OccupationKey="personFuture"};
-        return person;
+        if(club.Id==2 && person.OccupationKey=="personRobot")person=person with{OccupationKey="personMealRobot"};
+        if(club.Id==3 && person.OccupationKey=="personOffice")person=person with{OccupationKey="personFuture"};
+        var female=club.Id switch{0=>slot is 1 or 5 or 7 or 8 or 9 or 10,1=>slot is 1 or 3 or 5 or 8 or 10,2=>slot is 2 or 3 or 6 or 8 or 10,3=>slot is 1 or 5 or 8 or 10,_=>slot%3==1};
+        return person with{Female=female&&!person.Robot};
     }
 }
 
 public sealed record Fixture(Club Away, Club Home, int SeriesNumber, int GameInSeries)
 {
+    public static Fixture Default=>new(Clubs.Rollers,Clubs.Moonstrays,1,1);
     public bool MoonAtHome => Home.Id == Clubs.Moonstrays.Id;
     public Club Opponent => MoonAtHome ? Away : Home;
     public const int LeagueClass = 7;
     public const int LeagueClasses = 10;
-}
-
-public sealed class SeriesSchedule
-{
-    public const int GamesPerSeries = 3;
-    public int CompletedGames { get; private set; }
-    public Fixture Current => At(CompletedGames);
-    public void Restore(int completedGames)
-    {
-        if(completedGames is <0 or >1000000)throw new InvalidDataException("Invalid schedule.");
-        CompletedGames=completedGames;
-    }
-    public static Fixture At(int completedGames)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(completedGames);
-        var series = completedGames / GamesPerSeries;
-        var opponent = Clubs.Opponents[series % Clubs.Opponents.Count];
-        return series % 2 == 0
-            ? new(opponent, Clubs.Moonstrays, series + 1, completedGames % 3 + 1)
-            : new(Clubs.Moonstrays, opponent, series + 1, completedGames % 3 + 1);
-    }
-    public void Complete(Match match)
-    {
-        if (!match.Finished || match.Fixture != Current)
-            throw new InvalidOperationException("Only the current completed fixture can advance the schedule.");
-        CompletedGames++;
-    }
 }

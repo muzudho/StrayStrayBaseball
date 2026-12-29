@@ -10,9 +10,9 @@ internal sealed class UniformPlayer : IDisposable
     private readonly GraphicsDevice device;
     private readonly BasicEffect effect;
     private readonly VertexBuffer gloveMesh;
-    private readonly Dictionary<(int,bool,bool),VertexBuffer> bodies=[];
+    private readonly Dictionary<(int,bool,bool,bool),VertexBuffer> bodies=[];
     private readonly Dictionary<string,Texture2D> lettering=[];
-    private readonly Dictionary<(int,bool,string,bool),VertexBuffer> limbs=[];
+    private readonly Dictionary<(int,bool,string,bool,bool),VertexBuffer> limbs=[];
     private readonly WindowsFontRasterizer rasterizer=new();
     public UniformPlayer(GraphicsDevice device)
     {
@@ -23,31 +23,37 @@ internal sealed class UniformPlayer : IDisposable
         effect=new BasicEffect(device) { TextureEnabled=true, VertexColorEnabled=false,
             LightingEnabled=false, FogEnabled=false };
     }
-    internal static WorldMesh Build(Club club,bool home,bool robot,bool includeLimbs=true)
+    internal static WorldMesh Build(Club club,bool home,bool robot,bool includeLimbs=true,bool female=false)
     {
         var kit=home?club.Home:club.Away;
         var m=new WorldMesh();
+        void Limb(Vector3 center,Vector3 size,Color color){if(female)m.Cylinder(center-Vector3.Up*size.Y/2,Math.Min(size.X,size.Z)/2,size.Y,color);else m.Box(center,size,color);}
         var skin=robot?new Color(170,194,193):new Color(229,179,143);
         var dark=new Color(39,34,54);
         // Shoes, socks, tapered trousers and gold/club side piping.
         if(includeLimbs) foreach(var x in new[]{-.17f,.17f})
         {
-            m.Box(new(x,.10f,.055f),new(.25f,.2f,.48f),dark);
-            m.Box(new(x,.24f,0),new(.19f,.15f,.27f),kit.Cap);
-            m.Box(new(x,.53f,0),new(.24f,.55f,.31f),kit.Pants);
+            if(female)m.Ellipsoid(new(x,.10f,.055f),new(.125f,.1f,.24f),dark);else m.Box(new(x,.10f,.055f),new(.25f,.2f,.48f),dark);
+            Limb(new(x,.24f,0),new(.19f,.15f,.27f),kit.Cap);
+            Limb(new(x,.53f,0),new(.24f,.55f,.31f),kit.Pants);
             var side=x<0?x-.125f:x+.125f;
             m.Box(new(side,.55f,0),new(.018f,.62f,.32f),kit.Trim);
         }
-        m.Box(new(0,.83f,0),new(.61f,.19f,.38f),kit.Pants);
+        if(female)m.Ellipsoid(new(0,.85f,0),new(.31f,.20f,.205f),kit.Pants);else m.Box(new(0,.83f,0),new(.61f,.19f,.38f),kit.Pants);
         m.Box(new(0,.9f,0),new(.64f,.065f,.41f),dark);
         m.Box(new(0,.9f,.218f),new(.10f,.07f,.025f),kit.Trim);
         // Shaped jersey with narrow, flat collar and clear chest.
+        if(female){
+            m.Ellipsoid(new(0,1.23f,0),new(.345f,.345f,.235f),kit.Jersey);
+            m.Ellipsoid(new(0,1.00f,0),new(.31f,.23f,.21f),kit.Jersey);
+        }else{
         Vector3 a=new(-.29f,.94f,.22f),b=new(.29f,.94f,.22f),c=new(.35f,1.54f,.22f),d=new(-.35f,1.54f,.22f);
         m.Quad(a,b,c,d,kit.Jersey);
         m.Quad(new(.29f,.94f,-.22f),new(-.29f,.94f,-.22f),new(-.35f,1.54f,-.22f),new(.35f,1.54f,-.22f),WorldMesh.Shade(kit.Jersey,.87f));
         m.Quad(a,d,new(-.35f,1.54f,-.22f),new(-.29f,.94f,-.22f),WorldMesh.Shade(kit.Jersey,.8f));
         m.Quad(b,new(.29f,.94f,-.22f),new(.35f,1.54f,-.22f),c,WorldMesh.Shade(kit.Jersey,.9f));
         m.Quad(d,c,new(.35f,1.54f,-.22f),new(-.35f,1.54f,-.22f),kit.Jersey);
+        }
         m.Box(new(0,1.22f,.229f),new(.018f,.55f,.012f),kit.Trim);
         foreach(var y in new[]{1.02f,1.14f,1.43f,1.52f})
             m.Box(new(.025f,y,.242f),new(.023f,.023f,.014f),kit.Ink);
@@ -55,18 +61,18 @@ internal sealed class UniformPlayer : IDisposable
         if(includeLimbs) foreach(var sign in new[]{-1,1})
         {
             var x=sign*.425f;
-            m.Box(new(x,1.40f,0),new(.22f,.30f,.42f),kit.Sleeve);
-            m.Box(new(x,1.25f,0),new(.23f,.035f,.43f),kit.Trim);
-            m.Box(new(x,1.19f,0),new(.16f,.08f,.28f),dark); // balanced suit visible at cuff only
-            m.Box(new(x,1.05f,.01f),new(.16f,.25f,.25f),skin);
-            m.Box(new(x,.87f,.02f),new(.18f,.15f,.25f),skin);
+            Limb(new(x,1.40f,0),new(.22f,.30f,.42f),kit.Sleeve);
+            Limb(new(x,1.25f,0),new(.23f,.035f,.43f),kit.Trim);
+            Limb(new(x,1.19f,0),new(.16f,.08f,.28f),dark); // balanced suit visible at cuff only
+            Limb(new(x,1.05f,.01f),new(.16f,.25f,.25f),skin);
+            Limb(new(x,.87f,.02f),new(.18f,.15f,.25f),skin);
         }
         // Flat embroidered sleeve badge; little regulated status light on belt.
         if(includeLimbs)m.Box(new(-.545f,1.4f,.03f),new(.018f,.105f,.12f),club.Accent);
         m.Box(new(.26f,.9f,.221f),new(.055f,.035f,.02f),DuskPalette.Mint);
         // Neck, angular head, baseball cap and brim.
         m.Box(new(0,1.61f,0),new(.20f,.12f,.23f),skin);
-        m.Box(new(0,1.80f,0),new(.38f,.34f,.35f),skin);
+        if(female)m.Ellipsoid(new(0,1.80f,0),new(.205f,.195f,.19f),skin);else m.Box(new(0,1.80f,0),new(.38f,.34f,.35f),skin);
         m.Box(new(0,1.98f,0),new(.43f,.15f,.40f),kit.Cap);
         m.Box(new(0,1.925f,.26f),new(.45f,.045f,.27f),kit.Cap);
         m.Box(new(0,1.99f,.207f),new(.09f,.085f,.012f),kit.Trim);
@@ -77,7 +83,7 @@ internal sealed class UniformPlayer : IDisposable
             m.Box(new(0,1.67f,.15f),new(.18f,.025f,.02f),club.Accent);
         }
         else foreach(var x in new[]{-.075f,.075f})
-            m.Box(new(x,1.83f,.181f),new(.035f,.035f,.012f),dark);
+            m.Box(new(x,1.83f,female ? .195f : .181f),new(.035f,.035f,.012f),dark);
         // Small compact fictional powered items. No extra gameplay advantage is implemented.
         if(club.Id==0)
         {
@@ -106,10 +112,10 @@ internal sealed class UniformPlayer : IDisposable
     public void Draw(Club club,bool home,int number,ClubPlayer person,Vector3 position,float turn,
         Matrix view,Matrix projection,bool glove,PlayerPose pose=default)
     {
-        var key=(club.Id,home,person.Robot);
+        var key=(club.Id,home,person.Robot,person.Female);
         if(!bodies.TryGetValue(key,out var buffer))
         {
-            var mesh=Build(club,home,person.Robot,false);
+            var mesh=Build(club,home,person.Robot,false,person.Female);
             buffer=new VertexBuffer(device,typeof(VertexPositionColor),mesh.Vertices.Count,BufferUsage.WriteOnly);
             buffer.SetData(mesh.Vertices.ToArray()); bodies.Add(key,buffer);
         }
@@ -126,8 +132,8 @@ internal sealed class UniformPlayer : IDisposable
             var kneeAngle=Math.Max(0,-stride)*.8f+pose.Sit*MathF.PI/2;
             var thigh=Matrix.CreateRotationX(hipAngle)*Matrix.CreateTranslation(sign*.17f,.82f,0)*world;
             var calf=Matrix.CreateRotationX(kneeAngle)*Matrix.CreateTranslation(0,-.36f,0)*thigh;
-            DrawPart("thigh",club,home,person.Robot,thigh,view,projection);
-            DrawPart("calf",club,home,person.Robot,calf,view,projection);
+            DrawPart("thigh",club,home,person.Robot,person.Female,thigh,view,projection);
+            DrawPart("calf",club,home,person.Robot,person.Female,calf,view,projection);
             var armAngle=-stride*.65f;
             var elbow=-.25f*pose.Speed;
             if(pose.Batting){armAngle=-.9f+MathF.Sin(pose.Swing*MathF.PI)*1.1f;elbow=-.6f;}
@@ -136,8 +142,8 @@ internal sealed class UniformPlayer : IDisposable
             armAngle=MathHelper.Lerp(armAngle,-.5f,pose.Sit);
             var arm=Matrix.CreateRotationX(armAngle)*Matrix.CreateTranslation(sign*.425f,1.54f,0)*world;
             var forearm=Matrix.CreateRotationX(elbow)*Matrix.CreateTranslation(0,-.31f,0)*arm;
-            DrawPart(sign<0?"leftUpper":"rightUpper",club,home,person.Robot,arm,view,projection);
-            DrawPart("forearm",club,home,person.Robot,forearm,view,projection);
+            DrawPart(sign<0?"leftUpper":"rightUpper",club,home,person.Robot,person.Female,arm,view,projection);
+            DrawPart("forearm",club,home,person.Robot,person.Female,forearm,view,projection);
             if(sign<0)leftForearm=forearm;
         }
         var kit=home?club.Home:club.Away;
@@ -157,15 +163,22 @@ internal sealed class UniformPlayer : IDisposable
         device.BlendState=BlendState.Opaque;device.DepthStencilState=DepthStencilState.Default;
     }
 
-    private void DrawPart(string part,Club club,bool home,bool robot,Matrix world,Matrix view,Matrix projection)
+    private void DrawPart(string part,Club club,bool home,bool robot,bool female,Matrix world,Matrix view,Matrix projection)
     {
-        var key=(club.Id,home,part,robot);
+        var key=(club.Id,home,part,robot,female);
         if(!limbs.TryGetValue(key,out var buffer))
         {
             var kit=home?club.Home:club.Away;var m=new WorldMesh();
             var skin=robot?new Color(170,194,193):new Color(229,179,143);
             var dark=new Color(39,34,54);
-            switch(part)
+            if(female){
+                switch(part){
+                    case "thigh":m.Cylinder(new(0,-.36f,0),.13f,.36f,kit.Pants);break;
+                    case "calf":m.Cylinder(new(0,-.26f,0),.12f,.26f,kit.Pants);m.Cylinder(new(0,-.32f,0),.11f,.12f,kit.Cap);m.Ellipsoid(new(0,-.36f,.055f),new(.13f,.10f,.24f),dark);break;
+                    case "leftUpper":case "rightUpper":m.Cylinder(new(0,-.28f,0),.13f,.28f,kit.Sleeve);m.Cylinder(new(0,-.30f,0),.135f,.035f,kit.Trim);break;
+                    default:m.Cylinder(new(0,-.27f,0),.09f,.27f,skin);m.Ellipsoid(new(0,-.32f,.02f),new(.095f,.08f,.115f),skin);break;
+                }
+            }else switch(part)
             {
                 case "thigh":
                     m.Box(new(0,-.18f,0),new(.24f,.36f,.31f),kit.Pants);

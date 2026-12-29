@@ -7,6 +7,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/StrayStrayBaseball/Text/WindowsFontRasterizer.cs" Link="WindowsFontRasterizer.cs" />
+    <Compile Include="../../src/StrayStrayBaseball.View/Text/WindowsFontRasterizer.cs" Link="WindowsFontRasterizer.cs" />
   </ItemGroup>
 </Project>

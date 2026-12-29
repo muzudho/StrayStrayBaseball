@@ -1,17 +1,10 @@
 using StrayStrayBaseball.Persistence;
 namespace StrayStrayBaseball;
 
-public enum PlayKind { GroundOut, FlyOut, Strikeout, Single, Double, HomeRun, Steal, CaughtStealing, PitchingChange }
-// Bases in a movement: 0=home/batter, 1..3=bases, 4=run scored.
-public sealed record RunnerMove(int Slot,int From,int To,bool Out=false);
-public sealed record PlayEvent(int Number,PlayKind Kind,bool BattingHome,int Inning,int OutsBefore,
-    int BatterSlot,int[] BeforeRunners,int[] AfterRunners,IReadOnlyList<RunnerMove> Movements,
-    bool HalfEnded,bool GameEnded,int AwayScoreBefore,int HomeScoreBefore,PitchingChange? Change=null);
-
 // Simplified rules model. It emits independent play snapshots for presentation to replay.
 public sealed class Match(int seed, Fixture? fixture = null)
 {
-    public Fixture Fixture { get; } = fixture ?? SeriesSchedule.At(0);
+    public Fixture Fixture { get; } = fixture ?? Fixture.Default;
     private readonly MatchRandom random = new(unchecked((uint)seed));
     private int homeBatter,awayBatter,playNumber;
     private readonly PlayerStats[] homeStats=Enumerable.Range(0,PlayerDirectory.Count).Select(_=>new PlayerStats()).ToArray();
@@ -28,7 +21,7 @@ public sealed class Match(int seed, Fixture? fixture = null)
     {
         var value=IndividualStatistics(home,PlayerIndex(home,slot,play,age));
         if(play is null || play.Change is not null || play.Number<=statsSince || play.BattingHome!=home ||
-            age>=Presentation.PlayMotion.ActionSeconds(play))return value;
+            age>=PlayTiming.ActionSeconds(play))return value;
         var plate=play.Kind is not (PlayKind.Steal or PlayKind.CaughtStealing)&&play.BatterSlot==slot?1:0;
         var hit=plate==1&&play.Kind is PlayKind.Single or PlayKind.Double or PlayKind.HomeRun?1:0;
         var runs=play.Movements.Count(m=>m.Slot==slot&&m.To==4&&!m.Out);
