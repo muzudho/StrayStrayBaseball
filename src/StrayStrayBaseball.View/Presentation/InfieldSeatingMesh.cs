@@ -28,6 +28,17 @@ internal static class InfieldSeatingMesh
             mesh.Line(P(40,edge,1.1f),P(104,edge,1.1f),.12f,new(191,198,195));
             for(var j=0;j<=16;j++)Box(P(40+j*4,edge,.55f),new(.10f,1.1f,.10f),new(113,139,143));
             if(park.Seating==InfieldSeating.None)continue;
+            if(park.Seating==InfieldSeating.Grandstand){
+                // Close exposed stepped flanks and the rear down to the flat ground.
+                // Without these faces the tier slabs appear to float from outside the park.
+                var concrete=Color.Lerp(club.Primary,new Color(105,111,132),.65f);
+                for(var row=0;row<park.Rows;row++)foreach(var end in new[]{43.5f,97.5f}){
+                    var d=edge+2+row*3.4f;var y=1+row*1.2f;
+                    mesh.Quad(P(end,d-1.5f,-.3f),P(end,d+1.9f,-.3f),P(end,d+1.9f,y),P(end,d-1.5f,y),concrete);
+                }
+                var back=edge+2+(park.Rows-1)*3.4f+1.9f;var height=1+(park.Rows-1)*1.2f;
+                mesh.Quad(P(43.5f,back,-.3f),P(97.5f,back,-.3f),P(97.5f,back,height),P(43.5f,back,height),concrete);
+            }
             for(var row=0;row<park.Rows;row++)for(var col=0;col<18;col++){
                 var s=45+col*3;var d=edge+2+row*3.4f;var y=park.Seating==InfieldSeating.Grandstand?1+row*1.2f:0;
                 if(park.Seating==InfieldSeating.Grandstand){
