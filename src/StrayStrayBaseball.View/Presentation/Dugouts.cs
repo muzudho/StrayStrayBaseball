@@ -69,6 +69,8 @@ internal static class Dugouts
             {
                 var z=2.7f-step*.58f;var top=-.20f-step*.225f;
                 mesh.Box(new(sign*26,(top+FloorY)/2,z),new(3.8f,top-FloorY,.6f),new(176,155,151));
+                // Painted leading edges separate the recessed steps without adding obstacles.
+                mesh.Line(new(sign*26-1.75f,top+.004f,z+.23f),new(sign*26+1.75f,top+.004f,z+.23f),.10f,new(241,217,157));
             }
             mesh.Box(new(sign*28.7f,FloorY+.4f,-7.5f),new(1.05f,.16f,16),new(206,167,115));
             mesh.Box(new(sign*29.3f,FloorY+.87f,-7.5f),new(.14f,.9f,16),new(173,133,99));
