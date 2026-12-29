@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace StrayStrayBaseball.Presentation;
 
 internal readonly record struct PlayerPose(float Gait=0,float Speed=0,float Throw=0,float Swing=0,
-    float Catch=0,float Sit=0,bool Batting=false,bool OnDeck=false);
+    float Catch=0,float Sit=0,bool Batting=false,bool OnDeck=false,bool CarryBat=false);
 internal sealed record ActorFrame(Club Club,bool Home,int Slot,Vector3 Position,float Facing,PlayerPose Pose,bool Glove,int PlayerIndex=-1);
 internal sealed record MotionFrame(IReadOnlyList<ActorFrame> Actors,Vector3 Ball,Vector3 BatPosition,float BatFacing,float Swing,IReadOnlyList<StaffActor>? Staff=null);
 
@@ -261,10 +261,13 @@ internal static class PlayMotion
             else if(tail>0 && play is not null)
             {
                 var plateAppearance=play.Kind is not (PlayKind.Steal or PlayKind.CaughtStealing);
-                if(slot==nextBatter && plateAppearance)
+                if(slot==nextBatter && plateAppearance){
                     actor=Travel(offense,home,slot,CircleToPlate(home),tail,age,false);
+                    actor=actor with{Pose=actor.Pose with{Batting=true,CarryBat=true}};
+                }
                 else if(slot==(batter+2)%9&&plateAppearance&&baseIndex<0){
                     actor=Travel(offense,home,slot,ExitPath(home,match.PlayerIndex(home,slot),OnDeckCircle(home)),tail,age,false,sitAtStart:1);
+                    actor=actor with{Pose=actor.Pose with{Batting=true,CarryBat=true}};
                     if(tail>=1)actor=actor with{Facing=Facing(Fielders[0]-actor.Position),Pose=WaitingPose(age)};
                 }
                 else if(movement is {Out:true} or {To:4})

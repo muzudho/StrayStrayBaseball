@@ -42,6 +42,8 @@ public static class OnDeckChecks
             var m=MotionChecks.Example(kind);var p=m.LastEvent!;Ready(m,p,0);
             var start=PlayMotion.Sample(m,p,PlayTiming.ActionSeconds(p)).Actors.Single(a=>a.Pose.OnDeck);
             if(kind is not (PlayKind.Steal or PlayKind.CaughtStealing)){
+                var walking=PlayMotion.Sample(m,p,PlayTiming.ActionSeconds(p)+2).Actors.Where(a=>a.Club.Id==start.Club.Id&&(a.Slot==start.Slot||a.Slot==(start.Slot+1)%9)).ToArray();
+                if(walking.Length!=2||walking.Any(a=>!a.Pose.CarryBat))throw new Exception("Batter lost bat during the handoff.");
                 var arriving=PlayMotion.Sample(m,p,PlayTiming.Duration(p)).Actors.Single(a=>a.Club.Id==start.Club.Id&&a.Slot==start.Slot);
                 if(Vector3.Distance(arriving.Position,PlayMotion.BatterBox)>.001)throw new Exception("Next batter did not reach plate.");
             }

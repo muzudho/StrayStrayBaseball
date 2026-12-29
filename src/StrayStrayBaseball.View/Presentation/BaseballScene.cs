@@ -207,7 +207,7 @@ public sealed class BaseballScene : IDisposable
             players.Draw(actor.Club,actor.Home,actor.PlayerIndex+1,Clubs.Player(actor.Club,actor.PlayerIndex),
                 actor.Position,actor.Facing,effect.View,effect.Projection,actor.Glove,actor.Pose);
         foreach(var person in frame.Staff??[])staff.Draw(person,effect.View,effect.Projection);
-        foreach(var actor in frame.Actors.Where(a=>a.Pose.OnDeck)){
+        foreach(var actor in frame.Actors.Where(a=>a.Pose.OnDeck||a.Pose.CarryBat)){
             var height=Clubs.Player(actor.Club,actor.PlayerIndex).Height;
             Render(bat,Matrix.CreateRotationZ(-.18f+actor.Pose.Swing)*Matrix.CreateTranslation(.45f,1.1f,0)*Matrix.CreateScale(height)*Matrix.CreateRotationY(actor.Facing)*Matrix.CreateTranslation(actor.Position));
         }
