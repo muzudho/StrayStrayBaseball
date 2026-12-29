@@ -114,6 +114,12 @@ public sealed class BaseballScene : IDisposable
         ? (new(0, 4.5f, -55), new(0, 1.2f, 0), 28)
         : (new(52, 26, 65), new(0, 12, -65), 52);
 
+    internal static (Vector3 Position,Vector3 Target,float Fov) ScorerInspectionCamera(bool home){
+        var target=StaffMotion.ScorerBench(home)+new Vector3(0,.95f,0);
+        // Approach the seated scorer through the field-side opening, below the roof beam.
+        return(target+new Vector3(home?-3.5f:3.5f,1.4f,2.8f),target,35);
+    }
+
     public void DrawMatch(Match match, float cycle, bool centerCamera, bool panoramic = false, PlayEvent? play = null)
     {
         DayPhase=MatchDaylight.Phase(match.Fixture,play?.Inning??match.Inning);quietCheering=MatchDaylight.QuietExtra(match.Fixture,play?.Inning??match.Inning);showSupporters=!match.Fixture.Rainout;
@@ -169,8 +175,8 @@ public sealed class BaseballScene : IDisposable
             2=>(new(31,4,-6),new(23,1,-16),42),
             3=>(new(12,5,-34),new(3,1,-43),42),
             4=>(new(-31,4,-7),new(-23,1,-16),42),
-            5=>(new(34,4,-12),new(25,1,-20),38),
-            _=>(new(-34,4,-12),new(-25,1,-20),38)
+            5=>ScorerInspectionCamera(true),
+            _=>ScorerInspectionCamera(false)
         };
         if(OnDeckInspectionSide!=0){var target=PlayMotion.OnDeckCircle(OnDeckInspectionSide>0)+Vector3.Up;camera=(target+new Vector3(-OnDeckInspectionSide*5,5,-9),target,42);}
         if(PortraitMember>=0){var actor=frame.Actors.First(a=>a.Club.Id==0&&a.PlayerIndex==PortraitMember);var target=actor.Position+Vector3.Up;camera=(target+new Vector3(3,1.4f,5),target,36);}

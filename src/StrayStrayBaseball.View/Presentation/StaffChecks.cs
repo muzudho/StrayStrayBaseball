@@ -11,6 +11,20 @@ public static class StaffChecks
         m.Advance();if(m.LastEvent?.Change is null)throw new Exception("Missing inning-start relief.");return m;
     }
     public static void Run(){
+        foreach(var home in new[]{false,true}){
+            var camera=BaseballScene.ScorerInspectionCamera(home);
+            var torso=Matrix.CreateTranslation(0,-.5f,0)*Matrix.CreateScale(.96f)*Matrix.CreateRotationY(home?-MathF.PI/2:MathF.PI/2)*Matrix.CreateTranslation(StaffMotion.ScorerBench(home));
+            var view=Matrix.CreateLookAt(camera.Position,camera.Target,Vector3.Up);
+            var projection=Matrix.CreatePerspectiveFieldOfView(MathHelper.ToRadians(camera.Fov),(float)GameLayout.UpperHalf.Width/GameLayout.UpperHalf.Height,.1f,2500);
+            foreach(var local in new[]{new Vector3(0,1.81f,0),new(0,.99f,.44f),new(0,.9f,0)}){
+                var point=Vector3.Transform(local,torso);var clip=Vector4.Transform(new Vector4(point,1),view*projection);
+                if(clip.W<=0||Math.Abs(clip.X/clip.W)>.9f||Math.Abs(clip.Y/clip.W)>.9f)throw new Exception("Scorer head/book clipped in inspection camera.");
+                foreach(var edge in new[]{21.6f,22f}){
+                    var t=((home?edge:-edge)-camera.Position.X)/(point.X-camera.Position.X);var y=MathHelper.Lerp(camera.Position.Y,point.Y,t);
+                    if(t is <=0 or >=1||y<=-.3f||y>=1.41f)throw new Exception("Scorer view crosses retaining wall or roof beam.");
+                }
+            }
+        }
         var ui=new UiCatalog();var changes=0;
         foreach(var club in Clubs.All){
             var roster=Enumerable.Range(0,PlayerDirectory.Count).Select(i=>PlayerDirectory.Get(club,i)).ToArray();
